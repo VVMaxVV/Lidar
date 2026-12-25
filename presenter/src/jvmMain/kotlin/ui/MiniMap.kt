@@ -2,7 +2,7 @@ package ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -18,7 +18,7 @@ private const val WORLD_HALF_EXTENT = 50f
 /** The location seen from above, world (0, 0) in the middle. */
 @Composable
 internal fun MiniMap(state: SimulatorState, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(400.dp).clipToBounds().background(Color.Black)) {
+    Canvas(modifier.aspectRatio(1f).clipToBounds().background(Color.Black)) {
         val viewport = Viewport.centered(size, WORLD_HALF_EXTENT)
         state.walls.forEach {
             drawLine(Color.White, viewport.toScreen(it.startPoint), viewport.toScreen(it.endPoint), 3.dp.toPx())

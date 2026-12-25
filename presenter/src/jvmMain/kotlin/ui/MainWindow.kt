@@ -3,10 +3,15 @@ package ui
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,10 +32,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import model.sealedClass.Movements
 import util.ui.Toast
 import viewModel.SimulatorViewModel
+
+private const val PARAMETERS_WIDTH_SHARE = 0.3f
+private val PARAMETERS_MIN_WIDTH = 360.dp
+
+// Height left for the controls under each canvas
+private val NAVIGATION_HEIGHT = 200.dp
+private val MAP_CONTROLS_HEIGHT = 260.dp
+private val MIN_CANVAS_HEIGHT = 240.dp
 
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
@@ -44,26 +59,32 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         val takeFocus = Modifier.pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
 
         MaterialTheme {
-            Box(
+            BoxWithConstraints(
                 Modifier.fillMaxSize()
                     .onKeyEvent { isDriving && handleKey(it) }
                     .focusRequester(focus)
                     .onFocusChanged { isDriving = it.isFocused }
                     .focusable(),
             ) {
+                val parametersWidth = max(maxWidth * PARAMETERS_WIDTH_SHARE, PARAMETERS_MIN_WIDTH)
+                val lidarHeight = max(maxHeight - NAVIGATION_HEIGHT, MIN_CANVAS_HEIGHT)
+                val mapHeight = max(maxHeight - MAP_CONTROLS_HEIGHT, MIN_CANVAS_HEIGHT)
                 Row {
-                    Column(Modifier.weight(1f)) {
-                        LidarCanvas(state, takeFocus)
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        LidarCanvas(state, takeFocus.heightIn(max = lidarHeight).testTag("lidar"))
                         NavigationPanel(state, viewModel)
                     }
                     Column(
-                        Modifier.weight(0.75f).padding(16.dp),
+                        Modifier.weight(0.75f).verticalScroll(rememberScrollState()).padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        MiniMap(state, takeFocus.padding(bottom = 16.dp))
+                        MiniMap(state, takeFocus.padding(bottom = 16.dp).heightIn(max = mapHeight).testTag("map"))
                         MapPanel(state, viewModel)
                     }
-                    Box(Modifier.weight(0.75f)) {
+                    Box(Modifier.width(parametersWidth).verticalScroll(rememberScrollState()).testTag("parameters")) {
                         LidarParametersPanel(viewModel)
                     }
                 }
