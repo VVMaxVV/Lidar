@@ -1,7 +1,7 @@
 package useCase
 
-import model.sealedClass.LocationSample
+import model.Location
 
 interface SetSampleLocationUseCase {
-    suspend fun execute(locationSample: LocationSample)
+    suspend fun execute(location: Location)
 }

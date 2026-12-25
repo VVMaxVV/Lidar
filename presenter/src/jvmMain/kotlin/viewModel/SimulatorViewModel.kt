@@ -21,15 +21,15 @@ import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
 import model.LidarConfiguration
 import model.Line
+import model.Location
 import model.Point
 import model.Position
 import model.Ray
-import model.TiltAngle
-import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
+import useCase.GetLocationsUseCase
 import useCase.GetObstaclesAroundUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
@@ -74,6 +74,7 @@ internal class SimulatorViewModel(
     private val getObstaclesAroundUseCase: GetObstaclesAroundUseCase,
     private val distanceToCollisionMapper: DistanceToCollisionMapper,
     getCurrentPositionUseCase: GetCurrentPositionUseCase,
+    getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
     getScanResultUseCase: GetScanResultUseCase,
@@ -83,6 +84,9 @@ internal class SimulatorViewModel(
     private val settings = MutableStateFlow(UiSettings())
     private var moveToGoalJob: Job? = null
     private var messageId = 0L
+
+    /** The locations that can be selected, the first one is selected at start. */
+    val locations: List<Location> = getLocationsUseCase.execute()
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays or walls.
@@ -132,7 +136,7 @@ internal class SimulatorViewModel(
     }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     init {
-        scope.launch { setCurrentPositionUseCase.execute(startPosition()) }
+        scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
     fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
@@ -157,11 +161,11 @@ internal class SimulatorViewModel(
         }
     }
 
-    fun setLocation(sample: LocationSample) {
+    fun setLocation(location: Location) {
         scope.launch {
             stopMoving()
-            setSampleLocationUseCase.execute(sample)
-            setCurrentPositionUseCase.execute(startPosition())
+            setSampleLocationUseCase.execute(location)
+            setCurrentPositionUseCase.execute(location.start)
             settings.update { it.copy(location = it.location + 1) }
         }
     }
@@ -213,6 +217,4 @@ internal class SimulatorViewModel(
     private fun showMessage(text: String) {
         settings.update { it.copy(message = Message(++messageId, text)) }
     }
-
-    private fun startPosition() = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
 }

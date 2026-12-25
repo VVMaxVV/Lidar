@@ -1,7 +1,6 @@
 package benchmark
 
 import model.Position
-import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import org.koin.java.KoinJavaComponent.get
 import viewModel.Movement
@@ -14,7 +13,7 @@ class Driver(private val app: App) {
     fun setup() {
         viewModel.setupConfiguration(16, 48.0, 50.0, 45.0)
         app.settle()
-        viewModel.setLocation(LocationSample.ThirdSample)
+        viewModel.setLocation(viewModel.locations[2])
         app.settle()
     }
 

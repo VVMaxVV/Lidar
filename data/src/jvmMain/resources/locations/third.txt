@@ -1,0 +1,11 @@
+# Two rooms connected by a door.
+name: third sample
+start: 0 0 0
+
+wall: -10 -10  -10 10
+wall: -10 15  -10 20
+wall: -20 20  10 20
+wall: 10 20  10 -10
+wall: -10 7  6 7
+wall: -20 -10  10 -10
+wall: -20 -10  -20 20
