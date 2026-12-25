@@ -7,14 +7,12 @@ plugins {
 
 kotlin {
     sourceSets {
-        val jvmMain by getting {
-            dependencies {
-                implementation(project(":core"))
-                implementation(project(":data"))
-                implementation(project(":domain"))
-                implementation(project(":presenter"))
-                implementation(compose.desktop.currentOs)
-            }
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":data"))
+            implementation(project(":domain"))
+            implementation(project(":presenter"))
+            implementation(compose.desktop.currentOs)
         }
     }
 }

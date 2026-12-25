@@ -20,10 +20,8 @@ kotlin {
     jvmToolchain(21)
     jvm()
     sourceSets {
-        val jvmTest by getting {
-            dependencies {
-                implementation(libs.findLibrary("junit").get())
-            }
+        jvmTest.dependencies {
+            implementation(libs.findLibrary("junit").get())
         }
     }
 }

@@ -5,21 +5,17 @@ plugins {
 
 kotlin {
     sourceSets {
-        val jvmTest by getting {
-            dependencies {
-                implementation(project(":data"))
-                implementation(libs.coroutines.debug)
-                implementation(libs.coroutines.test)
-                implementation(compose.desktop.uiTestJUnit4)
-            }
+        jvmTest.dependencies {
+            implementation(project(":data"))
+            implementation(libs.coroutines.debug)
+            implementation(libs.coroutines.test)
+            implementation(compose.desktop.uiTestJUnit4)
         }
-        val jvmMain by getting {
-            dependencies {
-                implementation(project(":core"))
-                implementation(project(":domain"))
-                implementation(compose.desktop.currentOs)
-                implementation(libs.material.icons.extended)
-            }
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":domain"))
+            implementation(compose.desktop.currentOs)
+            implementation(libs.material.icons.extended)
         }
     }
 }
