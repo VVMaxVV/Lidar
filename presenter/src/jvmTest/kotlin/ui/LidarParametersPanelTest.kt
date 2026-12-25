@@ -6,8 +6,11 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -53,6 +56,19 @@ internal class LidarParametersPanelTest {
         rule.waitForIdle()
         scheduler.runCurrent()
         assertEquals(LidarConfiguration(1, 16.0, 1.0), viewModel.state.value.view)
+    }
+
+    @Test
+    fun `GIVEN a screen reader THEN every control of a counter is named after its row`() {
+        rule.setContent { LidarParametersPanel(viewModel) }
+
+        val fields = rule.onAllNodes(hasSetTextAction())
+        val labels = listOf("Number of sectors", "Fov", "Visible ray length", "Measured ray length")
+        labels.forEachIndexed { index, label ->
+            fields[index].assert(hasContentDescription(label))
+            rule.onNodeWithContentDescription("Decrement $label").assertExists()
+            rule.onNodeWithContentDescription("Increment $label").assertExists()
+        }
     }
 
     @Test

@@ -48,7 +48,10 @@ internal fun LidarCanvas(
     detections: List<Line>,
     modifier: Modifier = Modifier,
 ) {
-    val textMeasurer = rememberTextMeasurer()
+    // Room for every axis label: with fewer places each draw lays all of them out again
+    val textMeasurer = rememberTextMeasurer(
+        cacheSize = DefaultValues.NUM_VERTICAL_SCALE_LINES + DefaultValues.NUM_HORIZONTAL_SCALE_LINES,
+    )
     Canvas(modifier.fitPlot()) {
         val plot = Size(
             width = size.width - (LEFT_AXIS + RIGHT_PADDING).toPx(),

@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,8 +40,10 @@ private const val BUTTON_WEIGHT = 1f
 private const val TEXT_FIELD_WEIGHT = 1.5f
 private val borderColor = Color.Black
 
+/** @param name of the value, a screen reader tells the counters apart by it */
 @Composable
 internal fun Counter(
+    name: String,
     startValue: Number = 0,
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
@@ -78,7 +82,7 @@ internal fun Counter(
             onClick = { change(-step.toDouble()) },
             modifier = Modifier.weight(BUTTON_WEIGHT),
         ) {
-            Icon(Icons.Filled.Remove, contentDescription = "Decrement")
+            Icon(Icons.Filled.Remove, contentDescription = "Decrement $name")
         }
 
         TextField(
@@ -87,7 +91,8 @@ internal fun Counter(
                 .onFocusChanged { if (!it.isFocused) showValue() }
                 .border(TEXT_FIELD_BORDER_WIDTH.dp, borderColor)
                 .padding(vertical = TEXT_FIELD_VERTICAL_PADDING.dp)
-                .weight(TEXT_FIELD_WEIGHT),
+                .weight(TEXT_FIELD_WEIGHT)
+                .semantics { contentDescription = name },
             keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
             textStyle = textStyle,
             singleLine = true,
@@ -113,7 +118,7 @@ internal fun Counter(
             onClick = { change(step.toDouble()) },
             modifier = Modifier.weight(BUTTON_WEIGHT),
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Increment")
+            Icon(Icons.Filled.Add, contentDescription = "Increment $name")
         }
     }
 }
