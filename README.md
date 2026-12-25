@@ -32,7 +32,7 @@ Run these commands from the root of the repository:
 
 - `core`: basic geometry (points, lines, rays), math helpers and constants. It has no dependencies.
 - `domain`: the robot, the lidar scan, collision detection, steering and the simulation loop, with use cases.
-- `data`: the sample locations and the repositories that keep the state. It depends on `core` and `domain`.
+- `data`: the sample locations, the path search and the repositories that keep the state. It depends on `core` and `domain`.
 - `presenter`: the Compose Desktop window and the view model. It depends on `core` and `domain`.
 - The root project (`src/`): the entry point (`Main.kt`) and the window size rules. It depends on all modules.
 
