@@ -27,7 +27,8 @@ import useCase.SetupLidarConfigurationUseCase
 internal class DataModuleTest {
     private class FakePathRepository : PathRepository {
         val obstacles = mutableListOf<Point>()
-        override suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean) = listOf(start, goal)
+        override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) =
+            listOf(start.currentCoordinates, goal)
         override suspend fun addObstacle(list: List<Point>) {
             obstacles.addAll(list)
         }

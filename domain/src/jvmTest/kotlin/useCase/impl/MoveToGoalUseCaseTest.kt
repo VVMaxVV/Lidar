@@ -60,9 +60,9 @@ internal class MoveToGoalUseCaseTest {
         }
         // Like the real search, it starts from the nearest cell: first along y, then along x
         val path = object : GetPathUseCase {
-            override suspend fun execute(start: Point, goal: Point): List<Point> {
-                val x = start.x.roundToInt()
-                val y = start.y.roundToInt()
+            override suspend fun execute(start: Position, goal: Point): List<Point> {
+                val x = start.currentCoordinates.x.roundToInt()
+                val y = start.currentCoordinates.y.roundToInt()
                 val goalX = goal.x.toInt()
                 val goalY = goal.y.toInt()
                 val alongY = if (goalY >= y) y..goalY else y downTo goalY
@@ -100,7 +100,8 @@ internal class MoveToGoalUseCaseTest {
             override fun getGoalPoint() = state
         }
         val path = object : GetPathUseCase {
-            override suspend fun execute(start: Point, goal: Point) = listOf(start, Point(-1, 0), Point(-2, 0))
+            override suspend fun execute(start: Position, goal: Point) =
+                listOf(start.currentCoordinates, Point(-1, 0), Point(-2, 0))
         }
         val canMove = object : IsMovePossibleUseCase {
             override suspend fun execute(destination: Point) = true

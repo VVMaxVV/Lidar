@@ -2,23 +2,47 @@ package factory
 
 import model.GridSpace
 import model.Point
+import model.TiltAngle
 import java.util.PriorityQueue
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
-private const val NOT_VISITED = Int.MAX_VALUE
-private const val NO_PARENT = -1
-private const val FIELD_BITS = 20
-private const val FIELD_MASK = (1L shl FIELD_BITS) - 1
+/** A turn by 90 degrees costs as much as this many steps: the autopilot needs about the same time for both. */
+internal const val TURN_COST = 9
 
-/** A* over a grid with four-way movement. Cells are addressed as x * height + y. */
+/** More than any path can cost, with room to add turns. */
+private const val NOT_VISITED = Int.MAX_VALUE / 2
+private const val NO_PARENT: Byte = -1
+
+/** Up, left, down, right: the heading of the robot in quarter turns. */
+private const val HEADINGS = 4
+private val STEP_X = intArrayOf(0, -1, 0, 1)
+private val STEP_Y = intArrayOf(1, 0, -1, 0)
+
+// A queue entry holds the total estimate, the distance left and the state, from high to low bits.
+private const val CELL_BITS = 20
+private const val STATE_BITS = CELL_BITS + 2
+private const val STATE_MASK = (1L shl STATE_BITS) - 1
+private const val LEFT_BITS = 18
+private const val MAX_LEFT = (1 shl LEFT_BITS) - 1
+
+/**
+ * A* over a grid with four-way movement, where turns cost time too.
+ *
+ * A state is a cell together with the heading in which the robot came: (x * height + y) * 4 + heading.
+ */
 internal class PathFactory {
     companion object {
         /** The largest grid whose cells fit into a queue entry. */
-        const val MAX_CELLS = FIELD_MASK
+        const val MAX_CELLS = (1L shl CELL_BITS) - 1
     }
 
-    /** Points from [start] to [goal] inclusive, or an empty list if the goal cannot be reached. */
-    fun get(start: Point, goal: Point, space: GridSpace): List<Point> {
+    /**
+     * Points from [start] to [goal] inclusive, or an empty list if the goal cannot be reached.
+     *
+     * @param heading where the robot looks at the start
+     */
+    fun get(start: Point, goal: Point, space: GridSpace, heading: TiltAngle): List<Point> {
         val startX = start.x.toInt()
         val startY = start.y.toInt()
         val goalX = goal.x.toInt()
@@ -27,56 +51,89 @@ internal class PathFactory {
 
         val height = space.height
         require(space.width.toLong() * height <= MAX_CELLS) { "Grid is too large to pack a cell into a queue entry" }
-        val startCell = startX * height + startY
-        val goalCell = goalX * height + goalY
-        val cost = IntArray(space.width * height) { NOT_VISITED }
-        val parent = IntArray(space.width * height) { NO_PARENT }
+        val cost = IntArray(space.width * height * HEADINGS) { NOT_VISITED }
+        // The previous cell follows from the heading, so only the previous heading is stored.
+        val parent = ByteArray(cost.size) { NO_PARENT }
         val open = PriorityQueue<Long>()
 
-        // Manhattan distance never overestimates a four-way path, so the first path found is the shortest.
-        fun estimate(x: Int, y: Int) = abs(x - goalX) + abs(y - goalY)
+        fun visit(x: Int, y: Int, direction: Int, newCost: Int, from: Byte) {
+            val cell = (x * height + y) * HEADINGS
+            // Useless if the robot can be here with another heading and turn for the same cost.
+            for (known in 0 until HEADINGS) {
+                if (cost[cell + known] + quarterTurns(known, direction) * TURN_COST <= newCost) return
+            }
+            val state = cell + direction
+            cost[state] = newCost
+            parent[state] = from
+            val left = estimate(goalX - x, goalY - y, direction)
+            // Ordered by total estimate, then by the distance left, so that ties go towards the goal.
+            open.add(
+                ((newCost + left).toLong() shl LEFT_BITS + STATE_BITS) or
+                    (minOf(left, MAX_LEFT).toLong() shl STATE_BITS) or
+                    state.toLong(),
+            )
+        }
 
-        // Ordered by total estimate, then by the distance left, so that ties go towards the goal.
-        fun push(cell: Int, total: Int, left: Int) =
-            open.add((total.toLong() shl 2 * FIELD_BITS) or (left.toLong() shl FIELD_BITS) or cell.toLong())
-
-        cost[startCell] = 0
-        push(startCell, estimate(startX, startY), estimate(startX, startY))
+        for (direction in 0 until HEADINGS) visit(startX, startY, direction, turnCost(heading, direction), NO_PARENT)
         while (open.isNotEmpty()) {
             val entry = open.poll()
-            val cell = (entry and FIELD_MASK).toInt()
-            if (cell == goalCell) return buildPath(start, cell, parent, height)
+            val state = (entry and STATE_MASK).toInt()
+            val direction = state % HEADINGS
+            val x = state / HEADINGS / height
+            val y = state / HEADINGS % height
+            if (x == goalX && y == goalY) return buildPath(state, parent, height)
 
-            val x = cell / height
-            val y = cell % height
-            // A cheaper way to this cell was queued later, and this entry is out of date.
-            if ((entry ushr 2 * FIELD_BITS).toInt() > cost[cell] + estimate(x, y)) continue
+            // A cheaper way to this state was queued later, and this entry is out of date.
+            val total = (entry ushr LEFT_BITS + STATE_BITS).toInt()
+            if (total > cost[state] + estimate(goalX - x, goalY - y, direction)) continue
 
-            fun visit(nextX: Int, nextY: Int) {
-                if (!space.isFree(nextX, nextY)) return
-                val next = nextX * height + nextY
-                if (cost[cell] + 1 >= cost[next]) return
-                cost[next] = cost[cell] + 1
-                parent[next] = cell
-                val left = estimate(nextX, nextY)
-                push(next, cost[next] + left, left)
+            for (next in 0 until HEADINGS) {
+                val nextX = x + STEP_X[next]
+                val nextY = y + STEP_Y[next]
+                if (!space.isFree(nextX, nextY)) continue
+                val nextCost = cost[state] + 1 + quarterTurns(direction, next) * TURN_COST
+                visit(nextX, nextY, next, nextCost, direction.toByte())
             }
-            visit(x, y - 1)
-            visit(x, y + 1)
-            visit(x - 1, y)
-            visit(x + 1, y)
         }
         return emptyList()
     }
 
-    private fun buildPath(start: Point, goalCell: Int, parent: IntArray, height: Int): List<Point> {
-        val path = mutableListOf<Point>()
-        var cell = goalCell
-        while (parent[cell] != NO_PARENT) {
-            path.add(Point((cell / height).toDouble(), (cell % height).toDouble()))
-            cell = parent[cell]
+    /** Never more than the real cost, so the first path found is the best one. */
+    private fun estimate(dx: Int, dy: Int, direction: Int): Int {
+        // The robot has to go in one direction along each axis, and to look there at least once.
+        val alongX = if (dx < 0) 1 else 3
+        val alongY = if (dy > 0) 0 else 2
+        val turns = when {
+            dx == 0 && dy == 0 -> 0
+            dx == 0 -> quarterTurns(direction, alongY)
+            dy == 0 -> quarterTurns(direction, alongX)
+            else -> 1 + minOf(quarterTurns(direction, alongX), quarterTurns(direction, alongY))
         }
-        path.add(start)
-        return path.reversed()
+        return abs(dx) + abs(dy) + turns * TURN_COST
+    }
+
+    private fun quarterTurns(from: Int, to: Int): Int {
+        val turns = abs(from - to)
+        return if (turns == 3) 1 else turns
+    }
+
+    private fun turnCost(heading: TiltAngle, direction: Int): Int {
+        val degrees = abs(heading.degrees - direction * 90)
+        return (minOf(degrees, 360 - degrees) / 90 * TURN_COST).roundToInt()
+    }
+
+    private fun buildPath(goalState: Int, parent: ByteArray, height: Int): List<Point> {
+        val path = mutableListOf<Point>()
+        var x = goalState / HEADINGS / height
+        var y = goalState / HEADINGS % height
+        var direction = goalState % HEADINGS
+        while (true) {
+            path.add(Point(x, y))
+            val previous = parent[(x * height + y) * HEADINGS + direction]
+            if (previous == NO_PARENT) return path.reversed()
+            x -= STEP_X[direction]
+            y -= STEP_Y[direction]
+            direction = previous.toInt()
+        }
     }
 }

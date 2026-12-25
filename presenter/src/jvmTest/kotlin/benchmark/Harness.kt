@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.debug.DebugProbes
 import model.LidarConfiguration
 import model.Point
+import model.Position
 import model.Ray
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -58,7 +59,7 @@ private class CountingUiRays(private val uiRays: GetUiRaysUseCase) : GetUiRaysUs
 }
 
 private class CountingPath(private val path: PathRepository) : PathRepository by path {
-    override suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
+    override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         Calls.pathSearches.incrementAndGet()
         return path.getPath(start, goal, isReachable)
     }

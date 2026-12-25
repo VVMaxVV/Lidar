@@ -32,7 +32,7 @@ internal class MoveToGoalUseCaseImpl(
         currentPosition()
         val goal = goalPointRepository.getGoalPoint().value ?: throw GoalPointNotDefinedException()
         while (currentPosition().currentCoordinates.getDistance(goal) > 1 + COORDINATE_TOLERANCE) {
-            val path = getPathUseCase.execute(currentPosition().currentCoordinates, goal)
+            val path = getPathUseCase.execute(currentPosition(), goal)
             if (path.isEmpty()) throw PathNotExistException()
             follow(path)
             // Always suspend before replanning, so that the loop can be cancelled.

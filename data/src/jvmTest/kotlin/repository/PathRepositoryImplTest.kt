@@ -3,6 +3,7 @@ package repository
 import factory.PathFactory
 import kotlinx.coroutines.runBlocking
 import model.Point
+import model.Position
 import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ internal class PathRepositoryImplTest {
     private val repository = PathRepositoryImpl(PathFactory())
 
     private suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean = { true }) =
-        repository.getPath(start, goal, isReachable)
+        repository.getPath(Position(start, TiltAngle.ofDegrees(0.0)), goal, isReachable)
 
     @Test
     fun `GIVEN fractional start more than 1 away from the goal THEN the path has a step to make`() = runBlocking {

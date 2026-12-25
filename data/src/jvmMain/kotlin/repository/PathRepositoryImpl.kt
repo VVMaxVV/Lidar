@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import model.GridSpace
 import model.Line
 import model.Point
+import model.Position
 import model.Robot
 import util.COORDINATE_TOLERANCE
 import util.getDistance
@@ -25,9 +26,9 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
     /** Points where an obstacle has been seen, by cell. The map itself has no fixed size. */
     private val obstacles = mutableMapOf<Cell, MutableList<Point>>()
 
-    override suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
+    override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
-        val from = nearestFreeCell(start, isReachable) ?: return emptyList()
+        val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
         val goalCell = toCell(goal)
         // Next to a wall the cell of the goal can be occupied, although the robot fits there.
         val isGoalBesideWall = goalCell in obstacles
@@ -59,6 +60,7 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
                 start = Point(from.x - minX, from.y - minY),
                 goal = Point(to.x - minX, to.y - minY),
                 space = GridSpace(grid),
+                heading = start.currentTiltAngle,
             ).map { it.movedBy(minX.toDouble(), minY.toDouble()) }
         }
         return if (isGoalBesideWall && path.isNotEmpty()) path + goal else path

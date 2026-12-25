@@ -62,8 +62,9 @@ internal class PathClearanceTest {
             )
 
             val start = random.point()
+            val heading = TiltAngle.ofDegrees(random.nextDouble(360.0))
 
-            val path = koin.get<GetPathUseCase>().execute(start, random.point())
+            val path = koin.get<GetPathUseCase>().execute(Position(start, heading), random.point())
 
             if (path.isNotEmpty()) assertTrue("Start $start -> ${path.first()}", isMovePossible(start, path.first()))
             path.zipWithNext { from, to -> assertTrue("$from -> $to", isMovePossible(from, to)) }
