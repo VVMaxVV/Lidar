@@ -27,9 +27,21 @@ data class Point(var x: Number = 0, var y: Number = 0) {
 
     fun getChunk(): Chunk {
         val xChunkIndex =
-            if (this.x >= 0) ((this.x + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt() else ((this.x - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            if (this.x >=
+                0
+            ) {
+                ((this.x + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            } else {
+                ((this.x - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            }
         val yChunkIndex =
-            if (this.y >= 0) ((this.y + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt() else ((this.y - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            if (this.y >=
+                0
+            ) {
+                ((this.y + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            } else {
+                ((this.y - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
+            }
         return Chunk(xChunkIndex, yChunkIndex)
     }
 }

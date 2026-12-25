@@ -18,14 +18,14 @@ data class Viewport(val origin: Offset, val scaleX: Float, val scaleY: Float) {
         fun centered(canvas: Size, halfExtent: Float) = Viewport(
             origin = Offset(canvas.width / 2, canvas.height / 2),
             scaleX = canvas.width / (2 * halfExtent),
-            scaleY = canvas.height / (2 * halfExtent)
+            scaleY = canvas.height / (2 * halfExtent),
         )
 
         /** World (0, 0) is at the bottom centre: the view of a sensor looking up. */
         fun sensor(canvas: Size, halfWidth: Float, depth: Float) = Viewport(
             origin = Offset(canvas.width / 2, canvas.height),
             scaleX = canvas.width / (2 * halfWidth),
-            scaleY = canvas.height / depth
+            scaleY = canvas.height / depth,
         )
     }
 }

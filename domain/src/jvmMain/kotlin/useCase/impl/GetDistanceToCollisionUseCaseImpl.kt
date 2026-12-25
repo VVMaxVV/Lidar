@@ -7,5 +7,6 @@ import useCase.GetDistanceToCollisionUseCase
 
 internal class GetDistanceToCollisionUseCaseImpl(private val lidarDataRepository: LidarDataRepository) :
     GetDistanceToCollisionUseCase {
-    override fun execute(): SharedFlow<List<DistanceToCollision>> = lidarDataRepository.getDistanceToObstaclesCollision()
+    override fun execute(): SharedFlow<List<DistanceToCollision>> =
+        lidarDataRepository.getDistanceToObstaclesCollision()
 }

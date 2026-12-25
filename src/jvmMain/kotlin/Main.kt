@@ -16,7 +16,7 @@ fun main() = application {
     uploadModules()
     Window(
         onCloseRequest = ::exitApplication,
-        state = WindowState(width = WINDOW_WIDTH.dp, height = WINDOW_HEIGHT.dp)
+        state = WindowState(width = WINDOW_WIDTH.dp, height = WINDOW_HEIGHT.dp),
     ) {
         (get(MainWindow::class.java) as MainWindow).start()
     }
@@ -27,7 +27,7 @@ private fun uploadModules() {
         modules(
             dataModule,
             domainModule,
-            presenterModule
+            presenterModule,
         )
     }
 }

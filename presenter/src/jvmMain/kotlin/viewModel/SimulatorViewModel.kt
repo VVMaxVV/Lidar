@@ -1,5 +1,6 @@
 package viewModel
 
+import androidx.compose.ui.geometry.Offset
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
 import kotlinx.coroutines.CoroutineScope
@@ -11,19 +12,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import androidx.compose.ui.geometry.Offset
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import model.Ray
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.runningFold
-import model.LineByOffset
 import mapper.DistanceToCollisionMapper
+import model.LineByOffset
 import model.Point
 import model.Position
+import model.Ray
 import model.RayTracingConfiguration
 import model.TiltAngle
 import model.sealedClass.LocationSample
@@ -53,7 +53,7 @@ private data class UiSettings(
     val movement: Movement = Movement.STOPPED,
     val message: Message? = null,
     /** Grows with every location switch, so that walls are read again even at the same position. */
-    val location: Int = 0
+    val location: Int = 0,
 )
 
 private data class View(val config: RayTracingConfiguration?, val visibleRange: Float?)
@@ -82,7 +82,7 @@ internal class SimulatorViewModel(
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
     getRaysOnPlaneUseCase: GetRaysOnPlaneUseCase,
-    getDistanceToCollisionUseCase: GetDistanceToCollisionUseCase
+    getDistanceToCollisionUseCase: GetDistanceToCollisionUseCase,
 ) {
     // All commands run one at a time, so the repositories are never changed from two threads.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
@@ -94,7 +94,7 @@ internal class SimulatorViewModel(
     // together travel together, so the state never mixes new settings with old rays or walls.
     private val surroundings = combine(
         settings.map { it.location }.distinctUntilChanged(),
-        getCurrentPositionUseCase.execute()
+        getCurrentPositionUseCase.execute(),
     ) { location, position -> location to position }
         .runningFold(null as Surroundings?) { previous, (location, position) ->
             val moved = previous == null ||
@@ -121,7 +121,7 @@ internal class SimulatorViewModel(
     private val scan = combine(
         getRaysOnPlaneUseCase.execute(),
         getDistanceToCollisionUseCase.execute(),
-        sensor
+        sensor,
     ) { rays, distances, sensor ->
         val (config, range) = sensor.view
         val detections = if (config == null || range == null) {
@@ -137,7 +137,7 @@ internal class SimulatorViewModel(
         surroundings,
         getGoalPointUseCase.execute(),
         getTrajectoryUseCase.execute(),
-        scan
+        scan,
     ) { ui, surroundings, goal, trajectory, scan ->
         SimulatorState(
             position = surroundings.position,
@@ -151,7 +151,7 @@ internal class SimulatorViewModel(
             visibleRange = scan.sensor.view.visibleRange,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
-            message = ui.message
+            message = ui.message,
         )
     }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 

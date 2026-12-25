@@ -29,7 +29,7 @@ internal class LidarDataRepositoryImplTest {
         RaysFactory(),
         PointMapper(),
         OffsetMapper(),
-        PathRepositoryImpl(PathFactory())
+        PathRepositoryImpl(PathFactory()),
     )
 
     private fun measuredAngles(sectors: Int): List<Double> = runBlocking {
@@ -71,7 +71,7 @@ internal class LidarDataRepositoryImplTest {
             RaysFactory(),
             PointMapper(),
             OffsetMapper(),
-            PathRepositoryImpl(PathFactory())
+            PathRepositoryImpl(PathFactory()),
         )
         repository.setupConfiguration(RayTracingConfiguration(33, 160, 30))
 

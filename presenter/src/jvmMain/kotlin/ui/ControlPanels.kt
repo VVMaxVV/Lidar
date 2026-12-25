@@ -50,7 +50,7 @@ private fun PositionRow(position: Position?) {
             Text(
                 text = it,
                 modifier = Modifier.weight(1f).border(1.dp, Color.Black).padding(vertical = 4.dp),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -63,7 +63,7 @@ private fun CoordinateField(label: String, value: String, modifier: Modifier, on
         onValueChange = { text -> onChange(text.filter { it.isDigit() || it == '-' }) },
         modifier = modifier.padding(horizontal = 20.dp),
         label = { Text(label) },
-        isError = value.isNotEmpty() && value.toIntOrNull() == null
+        isError = value.isNotEmpty() && value.toIntOrNull() == null,
     )
 }
 
@@ -82,7 +82,7 @@ internal fun MapPanel(state: SimulatorState, viewModel: SimulatorViewModel) {
         listOf(
             "first" to LocationSample.FirstSample,
             "second" to LocationSample.SecondSample,
-            "third" to LocationSample.ThirdSample
+            "third" to LocationSample.ThirdSample,
         ).forEach { (name, sample) ->
             Button(onClick = { viewModel.setLocation(sample) }) {
                 Text("Set $name sample location", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

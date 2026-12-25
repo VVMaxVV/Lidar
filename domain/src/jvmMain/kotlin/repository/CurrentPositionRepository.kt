@@ -1,6 +1,5 @@
 package repository
 import kotlinx.coroutines.flow.StateFlow
-
 import model.Position
 
 interface CurrentPositionRepository {

@@ -43,7 +43,7 @@ fun Counter(
     step: Number = 1,
     textStyle: TextStyle = LocalTextStyle.current,
     numberFormat: NumberFormat = NumberFormat.IntegerFormat,
-    onValueChanged: (Number) -> Unit
+    onValueChanged: (Number) -> Unit,
 ) {
     var count by rememberSaveable { mutableStateOf(numberFormat.format(startValue.toDouble())) }
     // The last valid value, already within the limits.
@@ -67,11 +67,11 @@ fun Counter(
 
     Row(
         modifier = modifier.border(BorderStroke(BORDER_WIDTH.dp, borderColor), RoundedCornerShape(ROUNDED_CORNER.dp)),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = { change(-step.toDouble()) },
-            modifier = Modifier.weight(1f / 4)
+            modifier = Modifier.weight(1f / 4),
         ) {
             Icon(Icons.Filled.Remove, contentDescription = "Decrement")
         }
@@ -92,7 +92,7 @@ fun Counter(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Red
+                errorIndicatorColor = Color.Red,
             ),
             isError = isError,
             // The text is left as typed: "4" may be the beginning of "48".
@@ -101,12 +101,12 @@ fun Counter(
                 val number = parseNumber(newValue, numberFormat)
                 isError = number == null || number !in minValue.toDouble()..maxValue.toDouble()
                 number?.let(::accept)
-            }
+            },
         )
 
         IconButton(
             onClick = { change(step.toDouble()) },
-            modifier = Modifier.weight(1f / 4)
+            modifier = Modifier.weight(1f / 4),
         ) {
             Icon(Icons.Filled.Add, contentDescription = "Increment")
         }

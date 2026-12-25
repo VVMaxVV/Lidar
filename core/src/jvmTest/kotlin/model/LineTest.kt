@@ -17,7 +17,7 @@ internal class LineTest {
             Chunk(2, 0),
             Chunk(3, 0),
             Chunk(4, 0),
-            Chunk(5, 0)
+            Chunk(5, 0),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -34,7 +34,7 @@ internal class LineTest {
             Chunk(3, 0),
             Chunk(2, 0),
             Chunk(1, 0),
-            Chunk(0, 0)
+            Chunk(0, 0),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -51,7 +51,7 @@ internal class LineTest {
             Chunk(0, 2),
             Chunk(0, 3),
             Chunk(0, 4),
-            Chunk(0, 5)
+            Chunk(0, 5),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -68,7 +68,7 @@ internal class LineTest {
             Chunk(0, 3),
             Chunk(0, 2),
             Chunk(0, 1),
-            Chunk(0, 0)
+            Chunk(0, 0),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -85,7 +85,7 @@ internal class LineTest {
             Chunk(2, 2),
             Chunk(3, 3),
             Chunk(4, 4),
-            Chunk(5, 5)
+            Chunk(5, 5),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -102,7 +102,7 @@ internal class LineTest {
             Chunk(1, 3),
             Chunk(1, 4),
             Chunk(2, 4),
-            Chunk(2, 5)
+            Chunk(2, 5),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -117,7 +117,7 @@ internal class LineTest {
             Chunk(1, -1),
             Chunk(2, -1),
             Chunk(2, -2),
-            Chunk(3, -2)
+            Chunk(3, -2),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }
@@ -143,7 +143,7 @@ internal class LineTest {
             Chunk(3, 2),
             Chunk(2, 3),
             Chunk(1, 4),
-            Chunk(0, 5)
+            Chunk(0, 5),
         )
         assertEquals(expectedChunks, line.getListChunksForLine())
     }

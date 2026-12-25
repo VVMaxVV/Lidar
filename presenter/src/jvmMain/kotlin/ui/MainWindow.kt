@@ -52,7 +52,7 @@ class MainWindow {
                     .onKeyEvent { isDriving && handleKey(it) }
                     .focusRequester(focus)
                     .onFocusChanged { isDriving = it.isFocused }
-                    .focusable()
+                    .focusable(),
             ) {
                 Row {
                     Column(Modifier.weight(1f)) {
@@ -61,7 +61,7 @@ class MainWindow {
                     }
                     Column(
                         Modifier.weight(0.75f).padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         MiniMap(state, takeFocus.padding(bottom = 16.dp))
                         MapPanel(state, viewModel)

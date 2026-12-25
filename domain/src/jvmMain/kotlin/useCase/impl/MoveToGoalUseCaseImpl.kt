@@ -1,11 +1,8 @@
 package useCase.impl
-import kotlin.math.abs
-
 import exception.CurrentPositionNotDefinedException
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
 import kotlinx.coroutines.delay
-import model.Position
 import model.sealedClass.Movements
 import repository.CurrentPositionRepository
 import repository.GoalPointRepository
@@ -13,6 +10,7 @@ import useCase.GetPathUseCase
 import useCase.IsMovePossibleUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import kotlin.math.abs
 
 private const val STEP_DELAY_MS = 100L
 private const val STEP_THRESHOLD = 0.9f
@@ -24,7 +22,7 @@ internal class MoveToGoalUseCaseImpl(
     private val getPathUseCase: GetPathUseCase,
     private val goalPointRepository: GoalPointRepository,
     private val isMovePossibleUseCase: IsMovePossibleUseCase,
-    private val moveUseCase: MoveUseCase
+    private val moveUseCase: MoveUseCase,
 ) : MoveToGoalUseCase {
     override suspend fun execute() {
         currentPosition()
@@ -60,7 +58,7 @@ internal class MoveToGoalUseCaseImpl(
             val turn = ((target - heading) % 360 + 540) % 360 - 180
             if (abs(turn) < ANGLE_TOLERANCE) return
             currentPositionRepository.setCurrentPosition(
-                position.rotateOnXPlane(turn.coerceIn(-ROTATION_STEP, ROTATION_STEP))
+                position.rotateOnXPlane(turn.coerceIn(-ROTATION_STEP, ROTATION_STEP)),
             )
             delay(STEP_DELAY_MS)
         }

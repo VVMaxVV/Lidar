@@ -6,7 +6,6 @@ import repository.UiRepository
 import useCase.GetUiRaysUseCase
 
 internal class GetLidarUiRaysUseCaseImpl(private val uiRepository: UiRepository) : GetUiRaysUseCase {
-    override fun execute(rayTracingConfiguration: RayTracingConfiguration): List<Ray> {
-        return uiRepository.getLidarUiRays(rayTracingConfiguration)
-    }
+    override fun execute(rayTracingConfiguration: RayTracingConfiguration): List<Ray> =
+        uiRepository.getLidarUiRays(rayTracingConfiguration)
 }

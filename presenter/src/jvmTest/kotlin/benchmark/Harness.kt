@@ -38,10 +38,9 @@ object Calls {
     fun total() = scans.get() + wallQueries.get() + uiRayBuilds.get() + pathSearches.get() + frames
 }
 
-private class CountingLidar(
-    lidar: LidarDataRepository,
-    private val position: CurrentPositionRepository
-) : LidarDataRepository by lidar, CurrentPositionRepository by position {
+private class CountingLidar(lidar: LidarDataRepository, private val position: CurrentPositionRepository) :
+    LidarDataRepository by lidar,
+    CurrentPositionRepository by position {
     override suspend fun setCurrentPosition(position: Position) {
         Calls.scans.incrementAndGet()
         this.position.setCurrentPosition(position)
@@ -93,7 +92,7 @@ class App : AutoCloseable {
                     single<UiRepository> { CountingUi(data.get()) }
                     single<PathRepository> { CountingPath(data.get()) }
                     single<repository.GoalPointRepository> { data.get<repository.GoalPointRepository>() }
-                }
+                },
             )
         }
         scene = ImageComposeScene(1920, 700, Density(1f)) {
@@ -148,7 +147,10 @@ fun allocatedBytes() = threads.totalThreadAllocatedBytes
 fun cpuNanos() = os.processCpuTime
 
 fun usedHeapAfterGc(): Long {
-    repeat(3) { System.gc(); Thread.sleep(50) }
+    repeat(3) {
+        System.gc()
+        Thread.sleep(50)
+    }
     return Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 }
 

@@ -11,9 +11,9 @@ import kotlin.math.roundToInt
 
 private data class Cell(val x: Int, val y: Int)
 
-internal class PathRepositoryImpl(
-    private val pathFactory: PathFactory
-) : PathRepository, GoalPointRepository {
+internal class PathRepositoryImpl(private val pathFactory: PathFactory) :
+    PathRepository,
+    GoalPointRepository {
     /** Cells where an obstacle has been seen. The map itself has no fixed size. */
     private val obstacles = mutableSetOf<Cell>()
 
@@ -44,7 +44,7 @@ internal class PathRepositoryImpl(
             pathFactory.get(
                 start = Point(from.x - minX, from.y - minY),
                 goal = Point(to.x - minX, to.y - minY),
-                space = GridSpace(grid)
+                space = GridSpace(grid),
             ).map { Point((it.x.toInt() + minX).toDouble(), (it.y.toInt() + minY).toDouble()) }
         }
     }

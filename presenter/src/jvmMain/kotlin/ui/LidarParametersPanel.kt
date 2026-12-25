@@ -44,77 +44,77 @@ private const val COUNTER_DESCRIPTION_MAX_LINE = 2
 
 @Composable
 internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
-        var numberOfRays by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_RAYS) }
-        var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
-        var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
-        var measuredRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_MEASURE_RAY_LENGTH) }
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp)
+    var numberOfRays by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_RAYS) }
+    var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
+    var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
+    var measuredRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_MEASURE_RAY_LENGTH) }
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp),
+        ) {
+            Text("Number of sectors", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
+            Counter(
+                startValue = DefaultValues.DEFAULT_NUMBER_OF_RAYS,
+                minValue = NUM_RAY_COUNTER_MIN_VALUE,
+                maxValue = NUM_RAY_COUNTER_MAX_VALUE,
+                step = NUM_RAY_COUNTER_STEP_VALUE,
+                modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
             ) {
-                Text("Number of sectors", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
-                Counter(
-                    startValue = DefaultValues.DEFAULT_NUMBER_OF_RAYS,
-                    minValue = NUM_RAY_COUNTER_MIN_VALUE,
-                    maxValue = NUM_RAY_COUNTER_MAX_VALUE,
-                    step = NUM_RAY_COUNTER_STEP_VALUE,
-                    modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp)
-                ) {
-                    numberOfRays = it
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp)
-            ) {
-                Text("Fov", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
-                Counter(
-                    startValue = DefaultValues.DEFAULT_HORIZONTAL_FOV,
-                    minValue = HORIZONTAL_FOV_COUNTER_MIN_VALUE,
-                    maxValue = HORIZONTAL_FOV_COUNTER_MAX_VALUE,
-                    step = HORIZONTAL_FOV_COUNTER_STEP_VALUE,
-                    modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp)
-                ) {
-                    fovCounter = it
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp)
-            ) {
-                Text("Visible ray length", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
-                Counter(
-                    startValue = DefaultValues.DEFAULT_APPARENT_RAY_LENGTH,
-                    minValue = APPARENT_LENGTH_COUNTER_MIN_VALUE,
-                    maxValue = APPARENT_LENGTH_COUNTER_MAX_VALUE,
-                    step = APPARENT_LENGTH_COUNTER_STEP_VALUE,
-                    numberFormat = NumberFormat.Decimal(2),
-                    modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp)
-                ) {
-                    visibleRayLength = it
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp)
-            ) {
-                Text("Measured ray length", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
-                Counter(
-                    startValue = DefaultValues.DEFAULT_MEASURE_RAY_LENGTH,
-                    minValue = MEASURED_LENGTH_COUNTER_MIN_VALUE,
-                    maxValue = MEASURED_LENGTH_COUNTER_MAX_VALUE,
-                    step = MEASURED_LENGTH_COUNTER_STEP_VALUE,
-                    numberFormat = NumberFormat.Decimal(2),
-                    modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp)
-                ) {
-                    measuredRayLength = it
-                }
-            }
-            Button(onClick = {
-                viewModel.setupConfiguration(numberOfRays.toInt(), fovCounter, measuredRayLength, visibleRayLength)
-            }) {
-                Text(text = "Set config", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                numberOfRays = it
             }
         }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp),
+        ) {
+            Text("Fov", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
+            Counter(
+                startValue = DefaultValues.DEFAULT_HORIZONTAL_FOV,
+                minValue = HORIZONTAL_FOV_COUNTER_MIN_VALUE,
+                maxValue = HORIZONTAL_FOV_COUNTER_MAX_VALUE,
+                step = HORIZONTAL_FOV_COUNTER_STEP_VALUE,
+                modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+            ) {
+                fovCounter = it
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp),
+        ) {
+            Text("Visible ray length", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
+            Counter(
+                startValue = DefaultValues.DEFAULT_APPARENT_RAY_LENGTH,
+                minValue = APPARENT_LENGTH_COUNTER_MIN_VALUE,
+                maxValue = APPARENT_LENGTH_COUNTER_MAX_VALUE,
+                step = APPARENT_LENGTH_COUNTER_STEP_VALUE,
+                numberFormat = NumberFormat.Decimal(2),
+                modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+            ) {
+                visibleRayLength = it
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp),
+        ) {
+            Text("Measured ray length", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
+            Counter(
+                startValue = DefaultValues.DEFAULT_MEASURE_RAY_LENGTH,
+                minValue = MEASURED_LENGTH_COUNTER_MIN_VALUE,
+                maxValue = MEASURED_LENGTH_COUNTER_MAX_VALUE,
+                step = MEASURED_LENGTH_COUNTER_STEP_VALUE,
+                numberFormat = NumberFormat.Decimal(2),
+                modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+            ) {
+                measuredRayLength = it
+            }
+        }
+        Button(onClick = {
+            viewModel.setupConfiguration(numberOfRays.toInt(), fovCounter, measuredRayLength, visibleRayLength)
+        }) {
+            Text(text = "Set config", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+    }
 }

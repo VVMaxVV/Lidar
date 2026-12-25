@@ -12,7 +12,7 @@ internal class DistanceToCollisionMapper {
     fun toOffsetsOnView(
         distanceToCollisionList: List<DistanceToCollision>,
         maxLengthVisibility: Number,
-        rayTracingConfiguration: RayTracingConfiguration
+        rayTracingConfiguration: RayTracingConfiguration,
     ): List<Pair<Offset, Offset>> {
         val offsetList = mutableListOf<Pair<Offset, Offset>>()
         val startDestinationDegree =
@@ -26,24 +26,24 @@ internal class DistanceToCollisionMapper {
                             Offset(
                                 getX(
                                     it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision
+                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision,
                                 ),
                                 getY(
                                     it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision
-                                )
+                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision,
+                                ),
                             ),
                             Offset(
                                 getX(
                                     it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index
+                                    (90 - startDestinationDegree) + degreeDivision * index,
                                 ),
                                 getY(
                                     it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index
-                                )
-                            )
-                        )
+                                    (90 - startDestinationDegree) + degreeDivision * index,
+                                ),
+                            ),
+                        ),
                     )
                 }
             }

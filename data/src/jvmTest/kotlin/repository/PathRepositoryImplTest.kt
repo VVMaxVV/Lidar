@@ -36,7 +36,7 @@ internal class PathRepositoryImplTest {
             Point(2_000_000_000, 2_000_000_000),
             Point(Int.MAX_VALUE, 0),
             Point(Int.MIN_VALUE, 0),
-            Point(0, Int.MIN_VALUE)
+            Point(0, Int.MIN_VALUE),
         ).forEach { goal -> assertTrue(repository.getPath(Point(0, 0), goal).isEmpty()) }
     }
 

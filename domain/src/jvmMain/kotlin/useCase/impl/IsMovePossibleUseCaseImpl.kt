@@ -12,9 +12,8 @@ import util.isLineIntersection
 
 internal class IsMovePossibleUseCaseImpl(
     private val currentPositionRepository: CurrentPositionRepository,
-    private val getNearestObstaclesUseCase: GetNearestObstaclesUseCase
-) :
-    IsMovePossibleUseCase {
+    private val getNearestObstaclesUseCase: GetNearestObstaclesUseCase,
+) : IsMovePossibleUseCase {
     override suspend fun execute(destination: Point): Boolean {
         return withContext(NonCancellable) {
             (
@@ -23,7 +22,7 @@ internal class IsMovePossibleUseCaseImpl(
                 ).currentCoordinates.let { currentCoordinate ->
                 getNearestObstaclesUseCase.execute(
                     currentCoordinate,
-                    2f
+                    2f,
                 ).forEach {
                     if (isLineIntersection(Line(currentCoordinate, destination), it)) {
                         return@withContext false

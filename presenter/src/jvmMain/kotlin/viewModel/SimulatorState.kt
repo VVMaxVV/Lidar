@@ -24,13 +24,13 @@ internal data class SimulatorState(
     val visibleRange: Float? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null
+    val message: Message? = null,
 )
 
 internal enum class Movement(val buttonText: String) {
     STOPPED("Start move"),
     MOVING("Stop move"),
-    NOT_POSSIBLE("Move is not possible")
+    NOT_POSSIBLE("Move is not possible"),
 }
 
 /** [id] makes two equal texts two different messages, so each one is shown. */

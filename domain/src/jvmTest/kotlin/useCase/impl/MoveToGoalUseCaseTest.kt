@@ -69,7 +69,7 @@ internal class MoveToGoalUseCaseTest {
                 val angle = Math.toRadians(90 + position.currentTiltAngle.getAngleOnXPlane.toDouble())
                 val next = Point(
                     position.currentCoordinates.x.toDouble() + cos(angle),
-                    position.currentCoordinates.y.toDouble() + sin(angle)
+                    position.currentCoordinates.y.toDouble() + sin(angle),
                 )
                 positions.setCurrentPosition(position.setCoordinate(next))
             }

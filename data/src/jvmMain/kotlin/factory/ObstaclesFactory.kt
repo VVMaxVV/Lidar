@@ -15,83 +15,83 @@ internal class ObstaclesFactory {
                 listOf(
                     Line(
                         Point(-10, -10),
-                        Point(-10, 20)
+                        Point(-10, 20),
                     ),
                     Line(
                         Point(-10, 20),
-                        Point(10, 20)
+                        Point(10, 20),
                     ),
                     Line(
                         Point(10, 20),
-                        Point(10, -10)
+                        Point(10, -10),
                     ),
                     Line(
                         Point(10, -10),
-                        Point(-10, -10)
-                    )
-                )
-            )
+                        Point(-10, -10),
+                    ),
+                ),
+            ),
         ),
         mutableListOf(
             Obstacle(
                 listOf(
                     Line(
                         Point(-10, -10),
-                        Point(-10, 20)
+                        Point(-10, 20),
                     ),
                     Line(
                         Point(-10, 20),
-                        Point(10, 20)
+                        Point(10, 20),
                     ),
                     Line(
                         Point(10, 20),
-                        Point(10, -10)
+                        Point(10, -10),
                     ),
                     Line(
                         Point(10, -10),
-                        Point(-10, -10)
+                        Point(-10, -10),
                     ),
                     Line(
                         Point(-10, 7),
-                        Point(6, 7)
-                    )
-                )
-            )
+                        Point(6, 7),
+                    ),
+                ),
+            ),
         ),
         mutableListOf(
             Obstacle(
                 listOf(
                     Line(
                         Point(-10, -10),
-                        Point(-10, 10)
+                        Point(-10, 10),
                     ),
                     Line(
                         Point(-10, 15),
-                        Point(-10, 20)
+                        Point(-10, 20),
                     ),
                     Line(
                         Point(-20, 20),
-                        Point(10, 20)
+                        Point(10, 20),
                     ),
                     Line(
                         Point(10, 20),
-                        Point(10, -10)
+                        Point(10, -10),
                     ),
                     Line(
                         Point(-10, 7),
-                        Point(6, 7)
+                        Point(6, 7),
                     ),
                     Line(
                         Point(-20, -10),
-                        Point(10, -10)
+                        Point(10, -10),
                     ),
                     Line(
                         Point(-20, -10),
-                        Point(-20, 20)
-                    )
-                )
-            )
-        )
+                        Point(-20, 20),
+                    ),
+                ),
+            ),
+        ),
     )
 
     private var currentLocation: LocationSample? = null
@@ -115,13 +115,13 @@ internal class ObstaclesFactory {
             for (
             y in minOf(topLeftPoint.getChunk().y, bottomRightPoint.getChunk().y)..maxOf(
                 topLeftPoint.getChunk().y,
-                bottomRightPoint.getChunk().y
+                bottomRightPoint.getChunk().y,
             )
             ) {
                 for (
                 x in minOf(topLeftPoint.getChunk().x, bottomRightPoint.getChunk().x)..maxOf(
                     topLeftPoint.getChunk().x,
-                    bottomRightPoint.getChunk().x
+                    bottomRightPoint.getChunk().x,
                 )
                 ) {
                     listMapObstacle[location.getIndex()][Chunk(x, y)]?.let {

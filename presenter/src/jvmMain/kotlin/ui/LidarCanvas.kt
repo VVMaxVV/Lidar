@@ -61,7 +61,7 @@ private fun DrawScope.drawScan(state: SimulatorState, viewport: Viewport) {
             color = DefaultValues.collisionPointsColor,
             start = viewport.toScreen(from),
             end = viewport.toScreen(to),
-            strokeWidth = DefaultValues.COLLISION_LINE_WIDTH.dp.toPx()
+            strokeWidth = DefaultValues.COLLISION_LINE_WIDTH.dp.toPx(),
         )
     }
 }

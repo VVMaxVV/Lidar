@@ -35,7 +35,7 @@ internal fun Toast(message: Message?) {
                 .padding(16.dp)
                 .height(48.dp)
                 .background(Color(0xFFD7D7D7), RoundedCornerShape(50))
-                .padding(16.dp)
+                .padding(16.dp),
         )
     }
 }

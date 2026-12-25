@@ -12,7 +12,7 @@ class ManualDrivingBenchmark {
     // Ten commands that bring the robot back to where it started.
     private val block = listOf(
         MoveForward, MoveForward, RotateCounterclockwise, RotateCounterclockwise, RotateClockwise,
-        RotateClockwise, MoveBackward, MoveBackward, MoveLeft, MoveRight
+        RotateClockwise, MoveBackward, MoveBackward, MoveLeft, MoveRight,
     )
 
     @Test

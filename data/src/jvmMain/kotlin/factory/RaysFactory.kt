@@ -14,7 +14,7 @@ import util.plus
 internal class RaysFactory {
     fun get(
         rayTracingConfiguration: RayTracingConfiguration,
-        currentPosition: Position = Position(Point(), TiltAngle())
+        currentPosition: Position = Position(Point(), TiltAngle()),
     ): List<Ray> {
         val raysList = mutableListOf<Ray>()
         // A single ray has no neighbours to space it from, so it looks straight ahead.
@@ -32,23 +32,23 @@ internal class RaysFactory {
                 Ray(
                     start = Offset(
                         currentPosition.currentCoordinates.x.toFloat(),
-                        currentPosition.currentCoordinates.y.toFloat()
+                        currentPosition.currentCoordinates.y.toFloat(),
                     ),
                     end = Offset(
                         getX(
                             rayTracingConfiguration.maxLength,
                             (90 - startDestinationDegree + currentPosition.currentTiltAngle.getAngleOnXPlane) +
                                 degreeDivision * rayNumber,
-                            currentPosition.currentCoordinates.x
+                            currentPosition.currentCoordinates.x,
                         ),
                         getY(
                             rayTracingConfiguration.maxLength,
                             (90 - startDestinationDegree + currentPosition.currentTiltAngle.getAngleOnXPlane) +
                                 degreeDivision * rayNumber,
-                            currentPosition.currentCoordinates.y
-                        )
-                    )
-                )
+                            currentPosition.currentCoordinates.y,
+                        ),
+                    ),
+                ),
             )
         }
         return raysList
