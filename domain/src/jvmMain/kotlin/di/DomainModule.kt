@@ -2,8 +2,8 @@ package di
 
 import org.koin.dsl.module
 
-val domainModule = module {
+fun domainModule() = module {
     includes(
-        useCaseModule,
+        useCaseModule(),
     )
 }

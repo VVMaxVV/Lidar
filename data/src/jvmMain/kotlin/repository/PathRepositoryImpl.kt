@@ -2,8 +2,6 @@ package repository
 
 import factory.PathFactory
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import model.GridSpace
 import model.Point
@@ -12,13 +10,9 @@ import kotlin.math.roundToInt
 
 private data class Cell(val x: Int, val y: Int)
 
-internal class PathRepositoryImpl(private val pathFactory: PathFactory) :
-    PathRepository,
-    GoalPointRepository {
+internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRepository {
     /** Cells where an obstacle has been seen. The map itself has no fixed size. */
     private val obstacles = mutableSetOf<Cell>()
-
-    private val goalPoint = MutableStateFlow<Point?>(null)
 
     override suspend fun getPath(start: Point, goal: Point): List<Point> {
         val from = toCell(start)
@@ -57,12 +51,6 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) :
     override suspend fun clearMemorySpace() {
         obstacles.clear()
     }
-
-    override fun setGoalPoint(goal: Point) {
-        goalPoint.value = goal
-    }
-
-    override fun getGoalPoint(): StateFlow<Point?> = goalPoint
 
     /** The nearest grid cell. Obstacles and the search must round the same way. */
     private fun toCell(point: Point) = Cell(toIndex(point.x), toIndex(point.y))

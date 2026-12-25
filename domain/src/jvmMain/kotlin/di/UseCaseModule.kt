@@ -1,6 +1,8 @@
 package di
 
 import factory.RaysFactory
+import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import service.LidarScanner
 import useCase.ClearTrajectoryUseCase
@@ -38,24 +40,24 @@ import useCase.impl.SetGoalPointUseCaseImpl
 import useCase.impl.SetSampleLocationUseCaseImpl
 import useCase.impl.SetupLidarConfigurationUseCaseImpl
 
-internal val useCaseModule = module {
-    single { RaysFactory() }
-    single { LidarScanner(get()) }
-    single<ScanUseCase> { ScanUseCaseImpl(get(), get(), get(), get(), get()) }
-    single<GetScanResultUseCase> { GetScanResultUseCaseImpl(get()) }
-    single<GetUiRaysUseCase> { GetLidarUiRaysUseCaseImpl(get()) }
-    single<SetupLidarConfigurationUseCase> { SetupLidarConfigurationUseCaseImpl(get(), get()) }
-    single<SetCurrentPositionUseCase> { SetCurrentPositionUseCaseImpl(get(), get()) }
-    single<GetNearestObstaclesUseCase> { GetNearestObstaclesUseCaseImpl(get()) }
-    single<GetPathUseCase> { GetPathUseCaseImpl(get()) }
-    single<GetObstaclesAroundUseCase> { GetObstaclesAroundUseCaseImpl(get(), get()) }
-    single<GetCurrentPositionUseCase> { GetCurrentPositionUseCaseImpl(get()) }
-    single<SetGoalPointUseCase> { SetGoalPointUseCaseImpl(get()) }
-    single<GetGoalPointUseCase> { GetGoalPointUseCaseImpl(get()) }
-    single<IsMovePossibleUseCase> { IsMovePossibleUseCaseImpl(get(), get()) }
-    single<MoveUseCase> { MoveUseCaseImpl(get(), get(), get(), get()) }
-    single<MoveToGoalUseCase> { MoveToGoalUseCaseImpl(get(), get(), get(), get(), get(), get()) }
-    single<GetTrajectoryUseCase> { GetTrajectoryUseCaseImpl(get()) }
-    single<ClearTrajectoryUseCase> { ClearTrajectoryUseCaseImpl(get()) }
-    single<SetSampleLocationUseCase> { SetSampleLocationUseCaseImpl(get(), get()) }
+internal fun useCaseModule() = module {
+    singleOf(::RaysFactory)
+    singleOf(::LidarScanner)
+    singleOf(::ScanUseCaseImpl) bind ScanUseCase::class
+    singleOf(::GetScanResultUseCaseImpl) bind GetScanResultUseCase::class
+    singleOf(::GetLidarUiRaysUseCaseImpl) bind GetUiRaysUseCase::class
+    singleOf(::SetupLidarConfigurationUseCaseImpl) bind SetupLidarConfigurationUseCase::class
+    singleOf(::SetCurrentPositionUseCaseImpl) bind SetCurrentPositionUseCase::class
+    singleOf(::GetNearestObstaclesUseCaseImpl) bind GetNearestObstaclesUseCase::class
+    singleOf(::GetPathUseCaseImpl) bind GetPathUseCase::class
+    singleOf(::GetObstaclesAroundUseCaseImpl) bind GetObstaclesAroundUseCase::class
+    singleOf(::GetCurrentPositionUseCaseImpl) bind GetCurrentPositionUseCase::class
+    singleOf(::SetGoalPointUseCaseImpl) bind SetGoalPointUseCase::class
+    singleOf(::GetGoalPointUseCaseImpl) bind GetGoalPointUseCase::class
+    singleOf(::IsMovePossibleUseCaseImpl) bind IsMovePossibleUseCase::class
+    singleOf(::MoveUseCaseImpl) bind MoveUseCase::class
+    singleOf(::MoveToGoalUseCaseImpl) bind MoveToGoalUseCase::class
+    singleOf(::GetTrajectoryUseCaseImpl) bind GetTrajectoryUseCase::class
+    singleOf(::ClearTrajectoryUseCaseImpl) bind ClearTrajectoryUseCase::class
+    singleOf(::SetSampleLocationUseCaseImpl) bind SetSampleLocationUseCase::class
 }

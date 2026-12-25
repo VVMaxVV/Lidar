@@ -75,13 +75,13 @@ class App : AutoCloseable {
             @OptIn(ExperimentalCoroutinesApi::class)
             DebugProbes.install()
         }
-        val data = koinApplication { modules(dataModule, domainModule) }.koin
+        val data = koinApplication { modules(dataModule(), domainModule()) }.koin
         startKoin {
             allowOverride(true)
             modules(
-                dataModule,
-                domainModule,
-                presenterModule,
+                dataModule(),
+                domainModule(),
+                presenterModule(),
                 module {
                     // The wall query inside a scan is not counted, as in the older results
                     single<ScanUseCase> { CountingScan(data.get()) }

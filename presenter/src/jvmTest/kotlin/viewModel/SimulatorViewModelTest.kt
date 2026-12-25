@@ -13,7 +13,7 @@ import org.junit.Test
 import org.koin.dsl.koinApplication
 
 internal class SimulatorViewModelTest {
-    private val viewModel = koinApplication { modules(dataModule, domainModule, presenterModule) }
+    private val viewModel = koinApplication { modules(dataModule(), domainModule(), presenterModule()) }
         .koin.get<SimulatorViewModel>()
 
     private fun awaitState(condition: (SimulatorState) -> Boolean) = runBlocking {

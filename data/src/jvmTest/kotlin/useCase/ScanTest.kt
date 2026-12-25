@@ -13,7 +13,7 @@ import org.koin.dsl.koinApplication
 
 /** A scan with the real locations and repositories. */
 internal class ScanTest {
-    private val koin = koinApplication { modules(dataModule, domainModule) }.koin
+    private val koin = koinApplication { modules(dataModule(), domainModule()) }.koin
 
     @Test
     fun `GIVEN wide fov and rotated robot THEN a wall near the maximum range is seen`() = runBlocking {

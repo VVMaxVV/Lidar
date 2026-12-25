@@ -29,13 +29,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import model.sealedClass.Movements
-import org.koin.java.KoinJavaComponent.inject
 import util.ui.Toast
 import viewModel.SimulatorViewModel
 
-class MainWindow {
-    private val viewModel: SimulatorViewModel by inject(SimulatorViewModel::class.java)
-
+class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
     fun start() {
         // The only subscription to the simulator state.

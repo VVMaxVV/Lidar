@@ -19,7 +19,7 @@ import useCase.SetupLidarConfigurationUseCase
 class AlgorithmBenchmark {
     @Test
     fun algorithms() {
-        val koin = koinApplication { modules(dataModule, domainModule) }.koin
+        val koin = koinApplication { modules(dataModule(), domainModule()) }.koin
         val setPosition = koin.get<SetCurrentPositionUseCase>()
         val path = koin.get<PathRepository>()
         koin.get<ObstaclesRepository>().setLocationSample(LocationSample.ThirdSample)

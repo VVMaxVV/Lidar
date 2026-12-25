@@ -25,9 +25,9 @@ fun main() = application {
 private fun uploadModules() {
     startKoin {
         modules(
-            dataModule,
-            domainModule,
-            presenterModule,
+            dataModule(),
+            domainModule(),
+            presenterModule(),
         )
     }
 }
