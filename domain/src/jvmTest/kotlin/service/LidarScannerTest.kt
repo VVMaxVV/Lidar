@@ -75,6 +75,14 @@ internal class LidarScannerTest {
     }
 
     @Test
+    fun `GIVEN wall exactly at the maximum range THEN it is hit and measured`() {
+        val measurement = scan(1, Line(Point(-5, 50), Point(5, 50))).measurements.single()
+
+        assertEquals(50.0, measurement.hit!!.y, 1e-9)
+        assertEquals(50.0, (measurement.distance as DistanceToCollision.WithinMeasurement).distance, 1e-9)
+    }
+
+    @Test
     fun `GIVEN any heading THEN walls are looked for in a box around all rays`() {
         for (heading in 0 until 360 step 5) {
             lateinit var box: AABBBox

@@ -53,14 +53,8 @@ internal class PathRepositoryImpl(
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
         val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
-        val goalCell = toCell(goal)
-        // Next to a wall the cell of the goal can be occupied, although the robot fits there.
-        val isGoalBesideWall = goalCell in obstacles
-        val to = if (isGoalBesideWall) {
-            nearestFreeCell(goal) { isFarEnough(it, goal) } ?: return emptyList()
-        } else {
-            goalCell
-        }
+        // Next to a wall another cell can be the only one with a clear way to the goal.
+        val to = nearestFreeCell(goal) { isFarEnough(it, goal) } ?: return emptyList()
 
         // The search area holds everything known plus a free border, which is enough to go around.
         val cells = obstacles.keys + from + to
@@ -87,8 +81,11 @@ internal class PathRepositoryImpl(
                 heading = start.currentTiltAngle,
             ).map { it.movedBy(minX.toDouble(), minY.toDouble()) }
         }
-        return if (isGoalBesideWall && path.isNotEmpty()) path + goal else path
+        return if (path.isEmpty() || path.last() == goal) path else path + goal
     }
+
+    override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) =
+        nearestFreeCell(start, isReachable)?.centre
 
     override suspend fun addObstacle(list: List<Point>) {
         list.forEach { point ->

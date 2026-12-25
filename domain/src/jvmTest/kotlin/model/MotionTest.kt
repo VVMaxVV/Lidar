@@ -42,11 +42,15 @@ internal class MotionTest {
     @Test
     fun `GIVEN driving and turning at the same time THEN it is a circle`() {
         var position = start
+        val radius = Robot.SPEED / Math.toRadians(Robot.ANGULAR_SPEED)
+        val centre = start.currentCoordinates.movedBy(0.0, -radius)
         val time = 360 / Robot.ANGULAR_SPEED
-        repeat((time / TICK).toInt()) { position = Motion(forward = 1.0, turn = 1.0).moveFreely(position, TICK) }
+        repeat((time / TICK).toInt()) {
+            position = Motion(forward = 1.0, turn = 1.0).moveFreely(position, TICK)
+            assertEquals(radius, position.currentCoordinates.getDistance(centre), 0.002)
+        }
 
-        assertEquals(1.0, position.currentCoordinates.x, 0.2)
-        assertEquals(2.0, position.currentCoordinates.y, 0.2)
+        assertEquals(0.0, position.currentCoordinates.getDistance(start.currentCoordinates), 1e-6)
     }
 
     @Test

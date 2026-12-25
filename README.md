@@ -59,9 +59,14 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
    ```
    name: a room          # shown on the button, once
-   start: 0 0 90         # x, y and optionally the heading in degrees, once
+   start: 0 0 90         # x, y and optionally the heading in degrees counterclockwise from the Y axis, once
    wall: -10 20 10 20    # x and y of both ends, at least once
    ```
+
+   The app shows the angle clockwise, so a heading of 90 is shown as 270°.
+
+   The start must be at least 0.4 away from every wall, which is the radius of the robot.
+   Make passages at least 2 units wide: the autopilot plans on a grid of 1x1 cells and may not find a narrower one.
 
 3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the buttons.
    The first location is selected at start.

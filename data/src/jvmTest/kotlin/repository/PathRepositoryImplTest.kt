@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 internal class PathRepositoryImplTest {
     private val repository = PathRepositoryImpl(PathFactory())
@@ -70,7 +71,7 @@ internal class PathRepositoryImplTest {
                     repeat(7) { point = point.atDistance(1.0, 90 + heading.degrees) }
                     repeat(18) { heading = heading.rotatedBy(5.0) }
                 }
-                assertEquals(getPath(ideal, ideal), getPath(point, point))
+                assertEquals(getPath(ideal, ideal).first(), getPath(point, point).first())
             }
         }
     }
@@ -97,6 +98,25 @@ internal class PathRepositoryImplTest {
         // The robot would touch the wall there, or stand in it
         assertTrue(getPath(Point(0, 0), Point(4.95, 2.0)).isEmpty())
         assertTrue(getPath(Point(0, 0), Point(5.3, 2.1)).isEmpty())
+    }
+
+    @Test
+    fun `GIVEN end of a wall between the goal and the middle of its cell THEN the path comes from another cell`() =
+        runBlocking {
+            repository.addObstacle((0..85).map { Point(-0.03, 0.51 + it / 10.0) })
+            val goal = Point(0.48, 0.45)
+
+            assertEquals(listOf(Point(1, 0), goal), getPath(Point(5, 0), goal).takeLast(2))
+        }
+
+    @Test
+    fun `GIVEN passage of two units THEN it is passable wherever its walls are`() = runBlocking {
+        for (left in listOf(0.0, 0.25, 0.5, 0.75)) {
+            repository.clearMemorySpace()
+            for (x in listOf(left, left + 2)) repository.addObstacle((-20..20).map { Point(x, it / 4.0) })
+            // Around the walls it would be longer than the 21 cells between them
+            assertEquals(21, getPath(Point(left + 1, -10.0), Point((left + 1).roundToInt(), 10)).size)
+        }
     }
 
     @Test

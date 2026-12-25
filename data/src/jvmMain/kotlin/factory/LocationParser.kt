@@ -4,7 +4,10 @@ import model.Line
 import model.Location
 import model.Point
 import model.Position
+import model.Robot
 import model.TiltAngle
+import util.COORDINATE_TOLERANCE
+import util.getDistance
 import kotlin.math.abs
 
 /** Longer walls would take too much memory to index. */
@@ -23,6 +26,7 @@ internal fun meaningfulLines(text: String): List<Pair<Int, String>> = text.remov
  * start: 0 0 90         # x, y and optionally the heading in degrees counterclockwise from the Y axis, once
  * wall: -10 20 10 20    # x and y of both ends, at least once
  * ```
+ * The start must be at least [Robot.RADIUS] away from every wall.
  *
  * @param file name of the file, for the error messages
  * @throws IllegalArgumentException with the file and the line if the text is wrong
@@ -30,6 +34,7 @@ internal fun meaningfulLines(text: String): List<Pair<Int, String>> = text.remov
 internal fun parseLocation(file: String, text: String): Location {
     var name: String? = null
     var start: Position? = null
+    var startLine = 0
     val walls = mutableListOf<Line>()
     meaningfulLines(text).forEach { (number, line) ->
         fun check(condition: Boolean, message: () -> String) = require(condition) { "$file:$number: ${message()}" }
@@ -54,6 +59,7 @@ internal fun parseLocation(file: String, text: String): Location {
                 val values = numbers(value)
                 check(values.size in 2..3) { "start needs x, y and optionally a heading, but got '$value'" }
                 start = Position(Point(values[0], values[1]), TiltAngle.ofDegrees(values.getOrElse(2) { 0.0 }))
+                startLine = number
             }
             "wall" -> {
                 val values = numbers(value)
@@ -65,9 +71,13 @@ internal fun parseLocation(file: String, text: String): Location {
             else -> check(false) { "unknown key '$key'" }
         }
     }
-    return Location(
+    val location = Location(
         name = requireNotNull(name) { "$file: the name is missing" },
         walls = walls.also { require(it.isNotEmpty()) { "$file: there are no walls" } },
         start = requireNotNull(start) { "$file: the start is missing" },
     )
+    // Checked at the end, because walls can come after the start
+    val gap = walls.minOf { getDistance(location.start.currentCoordinates, it) }
+    require(gap >= Robot.RADIUS - COORDINATE_TOLERANCE) { "$file:$startLine: the start is too close to a wall" }
+    return location
 }

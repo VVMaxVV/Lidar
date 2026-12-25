@@ -58,6 +58,17 @@ internal class LocationLoaderTest {
     }
 
     @Test
+    fun `GIVEN a start that touches a wall THEN it is rejected only if the robot does not fit`() {
+        fun room(start: String) = "name: room\nstart: $start\nwall: -5 0.3 5 0.3"
+
+        for (start in listOf("0 0.3", "0 0.6", "5.3 0.3")) {
+            assertEquals("room.txt:2: the start is too close to a wall", errorOf(room(start)))
+        }
+        // Exactly the radius away, although 0.7 - 0.3 is a little less than 0.4
+        for (start in listOf("0 0.7", "0 -0.1", "5.4 0.3")) parseLocation("room.txt", room(start))
+    }
+
+    @Test
     fun `GIVEN a missing part THEN the error says which`() {
         assertEquals("room.txt: the name is missing", errorOf("start: 0 0\nwall: 0 0 1 0"))
         assertEquals("room.txt: the start is missing", errorOf("name: room\nwall: 0 0 1 0"))
