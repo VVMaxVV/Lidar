@@ -39,6 +39,19 @@ internal class GetPathUseCaseTest {
     )
 
     @Test
+    fun `GIVEN no path from the start THEN the robot first makes room for itself away from the wall`() = runTest {
+        val goal = Point(-9, 0)
+
+        val path = escapingUseCase(mutableListOf()) { it.x < -0.5 }.execute(start, goal)
+
+        assertEquals(2, path.size)
+        assertEquals(goal, path.last())
+        // The shortest escapes stay in the cell of the start, the next ones reach another cell
+        assertEquals(0.6, start.currentCoordinates.getDistance(path.first()), 1e-9)
+        assertTrue("$path", path.first().x < 0)
+    }
+
+    @Test
     fun `GIVEN goal that cannot be reached THEN every start cell is searched once`() = runTest {
         val searches = mutableListOf<Point>()
 
