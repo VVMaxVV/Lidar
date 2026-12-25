@@ -1,4 +1,5 @@
 package useCase.impl
+
 import kotlinx.coroutines.flow.StateFlow
 import model.Point
 import repository.TrajectoryRepository

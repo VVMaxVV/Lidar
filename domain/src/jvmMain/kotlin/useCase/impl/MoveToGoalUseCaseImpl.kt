@@ -1,4 +1,5 @@
 package useCase.impl
+
 import exception.CurrentPositionNotDefinedException
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException

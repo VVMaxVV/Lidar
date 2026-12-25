@@ -1,4 +1,5 @@
 package useCase.impl
+
 import kotlinx.coroutines.flow.StateFlow
 import model.Ray
 import repository.LidarDataRepository

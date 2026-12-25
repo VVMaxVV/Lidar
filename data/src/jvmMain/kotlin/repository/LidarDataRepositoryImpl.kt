@@ -1,4 +1,5 @@
 package repository
+
 import androidx.compose.ui.geometry.Offset
 import factory.RaysFactory
 import kotlinx.coroutines.flow.MutableStateFlow
