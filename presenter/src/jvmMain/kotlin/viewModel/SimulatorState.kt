@@ -13,7 +13,7 @@ internal data class SimulatorState(
     val trajectory: List<Point> = emptyList(),
     /** Walls of the location, world coordinates. */
     val walls: List<Line> = emptyList(),
-    /** Measuring rays, world coordinates. */
+    /** Measuring rays up to the wall they hit, world coordinates. */
     val worldRays: List<Ray> = emptyList(),
     /** Displayed rays, sensor coordinates. */
     val sensorRays: List<Ray> = emptyList(),

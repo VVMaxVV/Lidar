@@ -14,14 +14,20 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import model.LidarConfiguration
+import model.Line
+import model.Location
 import model.Point
+import model.Position
+import model.TiltAngle
 import model.sealedClass.Movements
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import repository.LocationRepository
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
 
@@ -157,5 +163,66 @@ internal class SimulatorViewModelTest {
         }
         assertEquals("Start move", state.movement.buttonText)
         assertEquals(listOf("Start move", "Stop move"), Movement.entries.map { it.buttonText })
+    }
+
+    @Test
+    fun `GIVEN walls within the range THEN the measuring rays end at them`() {
+        // The first location is a closed room, so every ray hits a wall.
+        val state = awaitState { it.worldRays.isNotEmpty() }
+
+        state.worldRays.forEach { ray ->
+            assertTrue("$ray", ray.end.x in -10.01..10.01 && ray.end.y in -10.01..20.01)
+            assertTrue("$ray", ray.start.getDistance(ray.end) < 25)
+        }
+    }
+
+    @Test
+    fun `GIVEN a ray that reaches no wall THEN it has its full length`() {
+        viewModel.setupConfiguration(1, 48.0, 5.0, 45.0)
+
+        val ray = awaitState { it.worldRays.size == 1 }.worldRays.single()
+
+        assertEquals(5.0, ray.start.getDistance(ray.end), 1e-9)
+    }
+
+    @Test
+    fun `GIVEN a switched location THEN the robot starts where it says and only its walls are shown`() {
+        val room = viewModel.locations.first()
+        val other = room.copy(
+            name = "other",
+            walls = listOf(Line(Point(90, 120), Point(110, 120))),
+            start = Position(Point(100, 100), TiltAngle.ofDegrees(0.0)),
+        )
+        viewModel.setGoal("0", "5")
+        viewModel.move(Movements.MoveForward)
+        awaitState { it.goal != null && it.trajectory.isNotEmpty() }
+
+        viewModel.setLocation(other)
+
+        val state = awaitState { state ->
+            state.position == other.start &&
+                state.goal == null &&
+                state.trajectory.isEmpty() &&
+                state.walls == other.walls &&
+                state.worldRays.all { it.start == other.start.currentCoordinates }
+        }
+        assertEquals(16, state.detections.size)
+        state.worldRays.forEach { assertEquals(120.0, it.end.y, 1e-9) }
+    }
+
+    @Test
+    fun `GIVEN own locations THEN the first one is selected with its start position`() {
+        val start = Position(Point(3, 4), TiltAngle.ofDegrees(90.0))
+        val location = Location("own", listOf(Line(Point(-20, -20), Point(-20, 20))), start)
+        val viewModel = viewModel {
+            single<LocationRepository> {
+                object : LocationRepository {
+                    override fun getLocations() = listOf(location)
+                }
+            }
+        }
+
+        assertEquals(listOf(location), viewModel.locations)
+        awaitState(viewModel) { it.position == start && it.walls == location.walls }
     }
 }

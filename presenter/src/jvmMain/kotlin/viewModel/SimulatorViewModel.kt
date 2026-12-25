@@ -118,7 +118,8 @@ internal class SimulatorViewModel(
 
     private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
         val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
-        Scan(sensor, result.rays, detections)
+        val worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) }
+        Scan(sensor, worldRays, detections)
     }
 
     val state: StateFlow<SimulatorState> = combine(
