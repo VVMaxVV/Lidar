@@ -32,7 +32,12 @@ internal class PathRepositoryImplTest {
 
     @Test
     fun `GIVEN goal too far to search THEN there is no path`() = runBlocking {
-        assertTrue(repository.getPath(Point(0, 0), Point(2_000_000_000, 2_000_000_000)).isEmpty())
+        listOf(
+            Point(2_000_000_000, 2_000_000_000),
+            Point(Int.MAX_VALUE, 0),
+            Point(Int.MIN_VALUE, 0),
+            Point(0, Int.MIN_VALUE)
+        ).forEach { goal -> assertTrue(repository.getPath(Point(0, 0), goal).isEmpty()) }
     }
 
     @Test

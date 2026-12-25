@@ -25,13 +25,16 @@ internal class PathRepositoryImpl(
 
         // The search area holds everything known plus a free border, which is enough to go around.
         val cells = obstacles + from + to
-        val minX = cells.minOf { it.x } - 1
-        val minY = cells.minOf { it.y } - 1
-        val width = cells.maxOf { it.x }.toLong() - minX + 2
-        val height = cells.maxOf { it.y }.toLong() - minY + 2
+        // Counted in Long: the goal may be anywhere in the Int range.
+        val left = cells.minOf { it.x } - 1L
+        val bottom = cells.minOf { it.y } - 1L
+        val width = cells.maxOf { it.x } - left + 2
+        val height = cells.maxOf { it.y } - bottom + 2
         if (width > PathFactory.MAX_CELLS || height > PathFactory.MAX_CELLS || width * height > PathFactory.MAX_CELLS) {
             return emptyList()
         }
+        val minX = left.toInt()
+        val minY = bottom.toInt()
 
         // The grid is a copy, because new obstacles can arrive while the search runs.
         val grid = Array(width.toInt()) { BooleanArray(height.toInt()) { true } }
