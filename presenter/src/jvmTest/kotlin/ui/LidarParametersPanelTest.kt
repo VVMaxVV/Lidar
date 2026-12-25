@@ -16,19 +16,31 @@ import androidx.compose.ui.unit.dp
 import di.dataModule
 import di.domainModule
 import di.presenterModule
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import model.LidarConfiguration
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import viewModel.SimulatorViewModel
 
 internal class LidarParametersPanelTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val viewModel = koinApplication { modules(dataModule(), domainModule(), presenterModule()) }
-        .koin.get<SimulatorViewModel>()
+    private val scheduler = TestCoroutineScheduler()
+    private val viewModel = koinApplication {
+        modules(
+            dataModule(),
+            domainModule(),
+            presenterModule(),
+            module { single<CoroutineDispatcher> { StandardTestDispatcher(scheduler) } },
+        )
+    }.koin.get<SimulatorViewModel>()
 
     @Test
     fun `GIVEN zero in every counter THEN the smallest possible configuration is set`() {
@@ -38,7 +50,9 @@ internal class LidarParametersPanelTest {
         repeat(4) { fields[it].performTextReplacement("0") }
         rule.onNodeWithText("Set config").performClick()
 
-        rule.waitUntil(5_000) { viewModel.state.value.view == LidarConfiguration(1, 16.0, 1.0) }
+        rule.waitForIdle()
+        scheduler.runCurrent()
+        assertEquals(LidarConfiguration(1, 16.0, 1.0), viewModel.state.value.view)
     }
 
     @Test

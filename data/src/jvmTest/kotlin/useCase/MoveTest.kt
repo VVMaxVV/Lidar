@@ -1,11 +1,14 @@
 package useCase
 
+import exception.CurrentPositionNotDefinedException
+import kotlinx.coroutines.runBlocking
 import model.Motion
 import model.Point
 import model.Robot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -87,6 +90,29 @@ internal class MoveTest {
         assertEquals(0.2, blocked.distance, 0.001)
         assertEquals(0.0, blocked.contact!!.getDistance(Point(10.0, 0.1)), 1e-9)
         assertEquals(0.0, move.execute(FORWARD, 50.milliseconds).distance, 0.001)
+    }
+
+    @Test
+    fun `GIVEN robot against a wall THEN it can still turn there`() = simulator.run {
+        // The wall is at x = 10
+        simulator.start(FIRST, Point(10 - Robot.RADIUS, 0.0), 270.0)
+
+        val result = simulator.koin.get<MoveUseCase>().execute(Motion(forward = 1.0, turn = 1.0), 50.milliseconds)
+
+        assertEquals(0.0, result.distance, 0.001)
+        assertEquals(270 + Robot.ANGULAR_SPEED * 0.05, simulator.position.currentTiltAngle.degrees, 1e-6)
+    }
+
+    @Test
+    fun `GIVEN no position THEN a move and its check are refused`() {
+        val koin = simulator.koin
+
+        assertThrows(CurrentPositionNotDefinedException::class.java) {
+            runBlocking { koin.get<MoveUseCase>().execute(FORWARD, 50.milliseconds) }
+        }
+        assertThrows(CurrentPositionNotDefinedException::class.java) {
+            runBlocking { koin.get<IsMovePossibleUseCase>().execute(Point(1, 0)) }
+        }
     }
 
     @Test

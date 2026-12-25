@@ -10,12 +10,12 @@ import exception.PathNotExistException
 import exception.RobotStuckException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import model.LidarConfiguration
 import model.Line
 import model.Location
@@ -35,18 +35,38 @@ import repository.LocationRepository
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
+/** The commands of the view model, in virtual time. */
 internal class SimulatorViewModelTest {
+    private val scheduler = TestCoroutineScheduler()
     private val viewModel = viewModel()
 
     private fun viewModel(overrides: Module.() -> Unit = {}) = koinApplication {
-        modules(dataModule(), domainModule(), presenterModule(), module { overrides() })
+        modules(
+            dataModule(),
+            domainModule(),
+            presenterModule(),
+            module {
+                single<TimeSource> { scheduler.timeSource }
+                single<CoroutineDispatcher> { StandardTestDispatcher(scheduler) }
+                overrides()
+            },
+        )
     }.koin.get<SimulatorViewModel>()
 
     private val defaultView = LidarConfiguration(16, 48.0, 45.0)
 
-    private fun awaitState(of: SimulatorViewModel = viewModel, condition: (SimulatorState) -> Boolean) = runBlocking {
-        withTimeout(5_000) { of.state.first(condition) }
+    /** Lets the commands run and checks what the window shows then. A held key keeps driving all the time. */
+    private fun awaitState(
+        of: SimulatorViewModel = viewModel,
+        condition: (SimulatorState) -> Boolean,
+    ): SimulatorState {
+        scheduler.advanceTimeBy(100.milliseconds)
+        scheduler.runCurrent()
+        return of.state.value.also { assertTrue("$it", condition(it)) }
     }
 
     private fun withAutopilot(autopilot: suspend () -> Unit) = viewModel {
@@ -245,5 +265,56 @@ internal class SimulatorViewModelTest {
 
         assertEquals(listOf(location), viewModel.locations)
         awaitState(viewModel) { it.position == start && it.walls == location.walls }
+    }
+
+    @Test
+    fun `GIVEN a goal that is not a whole number THEN a message is shown and the goal is kept`() {
+        viewModel.setGoal("1", "2")
+
+        viewModel.setGoal("1.5", "2")
+        awaitState { it.message?.text == "Incorrect goal coordinate" && it.goal == Point(1, 2) }
+        viewModel.setGoal("3", "")
+
+        awaitState { it.message?.id == 2L && it.goal == Point(1, 2) }
+    }
+
+    @Test
+    fun `GIVEN the trajectory is toggled THEN it is hidden and shown again`() {
+        assertTrue(awaitState { it.position != null }.isTrajectoryVisible)
+
+        viewModel.toggleTrajectory()
+        awaitState { !it.isTrajectoryVisible }
+        viewModel.toggleTrajectory()
+
+        awaitState { it.isTrajectoryVisible }
+    }
+
+    @Test
+    fun `GIVEN a wall on one side THEN the sensor view shows it on the same side`() {
+        for (x in listOf(-10, 10)) {
+            val wall = Line(Point(x, 5), Point(x, 30))
+            val location = viewModel.locations.first().copy(walls = listOf(wall))
+
+            viewModel.setLocation(location)
+
+            val detections = awaitState { it.walls == location.walls && it.detections.isNotEmpty() }.detections
+            assertTrue("$detections", detections.all { it.startPoint.x * x > 0 && it.endPoint.x * x > 0 })
+        }
+    }
+
+    @Test
+    fun `GIVEN robot driven into another chunk THEN the walls around it are read again`() {
+        // Walls up to y = 55 are around the start, this one only after the robot has passed y = 5
+        val far = Line(Point(-10, 60), Point(10, 60))
+        val location = viewModel.locations.first().copy(walls = listOf(Line(Point(-10, -10), Point(10, -10)), far))
+        viewModel.setLocation(location)
+        awaitState { it.walls == listOf(location.walls.first()) }
+
+        viewModel.press(Movements.MoveForward)
+        scheduler.advanceTimeBy(1.seconds)
+
+        awaitState { far in it.walls }
+        viewModel.releaseAll()
+        scheduler.advanceUntilIdle()
     }
 }
