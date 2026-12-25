@@ -1,74 +1,39 @@
 package model
 
 import util.CHUNK_SIZE
-import util.compareTo
-import util.minus
-import util.plus
-import kotlin.math.abs
+import kotlin.math.ceil
+
+/** Parameters closer than this are the same point, such as an exact crossing of a chunk corner. */
+private const val SAME_POINT = 1e-9
 
 data class Line(val startPoint: Point, val endPoint: Point) {
+    /** Chunks the line goes through, in order from [startPoint] to [endPoint]. */
     fun getListChunksForLine(): List<Chunk> {
-        val listChunks = mutableListOf<Chunk>()
-        val dx = this.endPoint.x - this.startPoint.x
-        val dy = this.endPoint.y - this.startPoint.y
-        val sx = if (this.startPoint.x < this.endPoint.x) 1 else -1
-        val sy = if (this.startPoint.y < this.endPoint.y) 1 else -1
+        val startX = startPoint.x.toDouble()
+        val startY = startPoint.y.toDouble()
+        val dx = endPoint.x.toDouble() - startX
+        val dy = endPoint.y.toDouble() - startY
 
-        when {
-            this.startPoint.getChunk().y == this.endPoint.getChunk().y -> {
-                for (
-                i in minOf(this.startPoint.getChunk().x, this.endPoint.getChunk().x)..maxOf(this.startPoint.getChunk().x, this.endPoint.getChunk().x)
-                ) {
-                    listChunks.add(Chunk(i, this.startPoint.getChunk().y))
-                }
+        // The line is cut at every chunk border; each piece lies inside one chunk.
+        val cuts = (listOf(0.0, 1.0) + borderCrossings(startX, dx) + borderCrossings(startY, dy)).sorted()
+        val inside = cuts.zipWithNext()
+            .filter { (from, to) -> to - from > SAME_POINT }
+            .map { (from, to) ->
+                val middle = (from + to) / 2
+                Point(startX + dx * middle, startY + dy * middle).getChunk()
             }
+        return (listOf(startPoint.getChunk()) + inside + endPoint.getChunk()).distinct()
+    }
 
-            this.startPoint.getChunk().x == this.endPoint.getChunk().x -> {
-                for (
-                i in minOf(this.startPoint.getChunk().y, this.endPoint.getChunk().y)..maxOf(this.startPoint.getChunk().y, this.endPoint.getChunk().y)
-                ) {
-                    listChunks.add(Chunk(this.startPoint.getChunk().x, i))
-                }
-            }
-
-            else -> {
-                val slope = dx / dy
-                val currentPoint = this.startPoint
-                listChunks.add(currentPoint.getChunk())
-                while (listChunks.last() != this.endPoint.getChunk()) {
-                    val chunkBorderX = (currentPoint.getChunk().x * CHUNK_SIZE + (CHUNK_SIZE / 2 * sx))
-                    val chunkBorderY = (currentPoint.getChunk().y * CHUNK_SIZE + (CHUNK_SIZE / 2 * sy))
-                    val chunkBorderDeltaX = abs(chunkBorderX - currentPoint.x) * sx
-                    val chunkBorderDeltaY = abs(chunkBorderY - currentPoint.y) * sy
-                    val incrementX = chunkBorderDeltaX / slope
-                    when {
-                        (incrementX < chunkBorderDeltaY) -> {
-                            listChunks.add(Chunk(currentPoint.getChunk().x + sx, currentPoint.getChunk().y))
-                            currentPoint.apply {
-                                x = chunkBorderX
-                                y += chunkBorderDeltaX / slope
-                            }
-                        }
-
-                        (incrementX > chunkBorderDeltaY) -> {
-                            listChunks.add(Chunk(currentPoint.getChunk().x, currentPoint.getChunk().y + sy))
-                            currentPoint.apply {
-                                x += chunkBorderDeltaY / slope
-                                y = chunkBorderY
-                            }
-                        }
-
-                        (incrementX == chunkBorderDeltaY) -> {
-                            currentPoint.apply {
-                                x = chunkBorderX + CHUNK_SIZE / 2 * sx
-                                y = chunkBorderY + CHUNK_SIZE / 2 * sy
-                            }
-                            listChunks.add(currentPoint.getChunk())
-                        }
-                    }
-                }
-            }
-        }
-        return listChunks
+    /** Values of the line parameter in 0..1 where one coordinate crosses a chunk border. */
+    private fun borderCrossings(start: Double, delta: Double): List<Double> {
+        if (delta == 0.0) return emptyList()
+        val low = minOf(start, start + delta)
+        val high = maxOf(start, start + delta)
+        val firstBorder = ceil((low - CHUNK_SIZE / 2) / CHUNK_SIZE) * CHUNK_SIZE + CHUNK_SIZE / 2
+        return generateSequence(firstBorder) { it + CHUNK_SIZE }
+            .takeWhile { it <= high }
+            .map { (it - start) / delta }
+            .toList()
     }
 }

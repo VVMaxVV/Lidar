@@ -91,6 +91,47 @@ internal class LineTest {
     }
 
     @Test
+    fun testSteepLine() {
+        val line = Line(Point(0, 0), Point(20, 50))
+
+        val expectedChunks = listOf(
+            Chunk(0, 0),
+            Chunk(0, 1),
+            Chunk(1, 1),
+            Chunk(1, 2),
+            Chunk(1, 3),
+            Chunk(1, 4),
+            Chunk(2, 4),
+            Chunk(2, 5)
+        )
+        assertEquals(expectedChunks, line.getListChunksForLine())
+    }
+
+    @Test
+    fun testDescendingLine() {
+        val line = Line(Point(0, 0), Point(30, -20))
+
+        val expectedChunks = listOf(
+            Chunk(0, 0),
+            Chunk(1, 0),
+            Chunk(1, -1),
+            Chunk(2, -1),
+            Chunk(2, -2),
+            Chunk(3, -2)
+        )
+        assertEquals(expectedChunks, line.getListChunksForLine())
+    }
+
+    @Test
+    fun testLineDoesNotChangeItsPoints() {
+        val line = Line(Point(0, 0), Point(50, 20))
+
+        line.getListChunksForLine()
+
+        assertEquals(Line(Point(0, 0), Point(50, 20)), line)
+    }
+
+    @Test
     fun testReverseDiagonalLine() {
         val startPoint = Point(50, 0)
         val endPoint = Point(0, 50)
