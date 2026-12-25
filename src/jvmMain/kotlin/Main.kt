@@ -1,7 +1,7 @@
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import di.dataModule
 import di.domainModule
 import di.presenterModule
@@ -12,13 +12,16 @@ import ui.MainWindow
 private const val WINDOW_WIDTH = 1920
 private const val WINDOW_HEIGHT = 700
 
-fun main() = application {
+fun main() {
     uploadModules()
-    Window(
-        onCloseRequest = ::exitApplication,
-        state = WindowState(width = WINDOW_WIDTH.dp, height = WINDOW_HEIGHT.dp),
-    ) {
-        (get(MainWindow::class.java) as MainWindow).start()
+    application {
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = rememberWindowState(width = WINDOW_WIDTH.dp, height = WINDOW_HEIGHT.dp),
+            title = "Lidar",
+        ) {
+            (get(MainWindow::class.java) as MainWindow).start()
+        }
     }
 }
 
