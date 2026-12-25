@@ -1,8 +1,10 @@
 package service
 
+import exception.RobotStuckException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
 import model.Point
@@ -56,6 +58,22 @@ internal class SimulationLoopTest {
     }
 
     @Test
+    fun `GIVEN system that wakes up late THEN the next pause is shorter but never left out`() = runTest {
+        val clock = TestTimeSource()
+        // How long the pause after each step really takes: 6 ms late, 6 ms late again, very late
+        val pauses = listOf(22.milliseconds, 16.milliseconds, 1.seconds)
+        val times = mutableListOf<Long>()
+
+        loop(clock).run {
+            times.add(currentTime)
+            pauses.getOrNull(times.lastIndex)?.let { clock += it }
+            times.size < 5
+        }
+
+        assertEquals(listOf(16L, 16L, 10L, 10L, 1L), (listOf(0L) + times).zipWithNext { from, to -> to - from })
+    }
+
+    @Test
     fun `GIVEN moved robot WHEN the movement ends in any way THEN there is one scan from its place`() = runTest {
         val stop = start.movedTo(Point(1, 1))
 
@@ -79,5 +97,14 @@ internal class SimulationLoopTest {
         job.cancel()
         job.join()
         assertEquals(listOf<Position?>(stop, start), scan.scans)
+
+        val failure = runCatching {
+            loop(testTimeSource).run {
+                positions.setCurrentPosition(stop)
+                throw RobotStuckException()
+            }
+        }.exceptionOrNull()
+        assertTrue("$failure", failure is RobotStuckException)
+        assertEquals(listOf<Position?>(stop, start, stop), scan.scans)
     }
 }

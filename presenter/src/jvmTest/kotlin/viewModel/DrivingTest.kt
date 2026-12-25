@@ -169,7 +169,7 @@ internal class DrivingTest {
         viewModel.release(MoveBackward)
         waitUntilIdle()
         assertTrue("$before -> $point", point.y < before.y - 2)
-        assertNull(state.message)
+        assertNull(viewModel.message.value)
     }
 
     @Test
@@ -182,7 +182,7 @@ internal class DrivingTest {
         waitUntilIdle()
 
         assertEquals(Point(0, 15), point)
-        assertEquals("Destination reached", state.message?.text)
+        assertEquals("Destination reached", viewModel.message.value?.text)
         assertEquals(Movement.STOPPED, state.movement)
     }
 
@@ -199,7 +199,7 @@ internal class DrivingTest {
         assertEquals(stop, position)
         assertEquals(stop, scanned)
         assertEquals(Movement.STOPPED, state.movement)
-        assertNull(state.message)
+        assertNull(viewModel.message.value)
     }
 
     @Test
@@ -215,7 +215,7 @@ internal class DrivingTest {
         waitUntilIdle()
 
         assertEquals(Point(0, 15), point)
-        assertEquals(1L, state.message?.id)
+        assertEquals(1L, viewModel.message.value?.id)
     }
 
     @Test
@@ -228,7 +228,7 @@ internal class DrivingTest {
         waitUntilIdle()
 
         assertEquals(state.goal, point)
-        assertEquals("Destination reached", state.message?.text)
+        assertEquals("Destination reached", viewModel.message.value?.text)
     }
 
     @Test

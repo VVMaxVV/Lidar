@@ -42,8 +42,9 @@ private val MIN_CANVAS_HEIGHT = 240.dp
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
     fun start() {
-        // The only subscription to the simulator state.
+        // The only subscriptions to the view model.
         val state by viewModel.state.collectAsState()
+        val message by viewModel.message.collectAsState()
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val keys = remember { DrivingKeys(viewModel) }
@@ -92,7 +93,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                     }
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    Toast(state.message)
+                    Toast(message)
                 }
             }
         }

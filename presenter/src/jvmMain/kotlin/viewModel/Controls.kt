@@ -16,7 +16,8 @@ internal class Controls(private val timeSource: TimeSource) {
     private val holds = mutableMapOf<Movements, Hold>()
 
     fun press(movement: Movements) {
-        holds.getOrPut(movement) { Hold(timeSource.markNow()) }.isReleased = false
+        // A new press after a release is a new tap with its own shortest time
+        if (holds[movement]?.isReleased != false) holds[movement] = Hold(timeSource.markNow())
     }
 
     fun release(movement: Movements) {
