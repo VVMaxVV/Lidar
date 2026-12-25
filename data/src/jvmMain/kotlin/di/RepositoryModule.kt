@@ -17,7 +17,7 @@ import repository.UiRepositoryImpl
 internal val repositoryModule = module {
     single<ObstaclesRepository> { ObstaclesRepositoryImpl(get()) }
     single<UiRepository> { UiRepositoryImpl(get()) }
-    single<LidarDataRepository> { LidarDataRepositoryImpl(get(), get(), get(), get()) }
+    single<LidarDataRepository> { LidarDataRepositoryImpl(get(), get(), get(), get(), get()) }
     single<PathRepository> { PathRepositoryImpl(get()) }
     single<CurrentPositionRepository> { get<LidarDataRepository>() as LidarDataRepositoryImpl }
     single<GoalPointRepository> { get<PathRepository>() as PathRepositoryImpl }

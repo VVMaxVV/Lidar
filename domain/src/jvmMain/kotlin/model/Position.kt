@@ -12,10 +12,6 @@ class Position(val currentCoordinates: Point, val currentTiltAngle: TiltAngle) {
     }
 
     fun setCoordinate(point: Point): Position {
-        currentCoordinates.apply {
-            x = point.x
-            y = point.y
-        }
-        return Position(currentCoordinates, currentTiltAngle)
+        return Position(point.copy(), currentTiltAngle)
     }
 }

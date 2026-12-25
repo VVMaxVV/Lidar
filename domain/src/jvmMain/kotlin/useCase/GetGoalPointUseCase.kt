@@ -1,8 +1,8 @@
 package useCase
+import kotlinx.coroutines.flow.StateFlow
 
-import androidx.compose.runtime.State
 import model.Point
 
 interface GetGoalPointUseCase {
-    fun execute(): State<Point?>
+    fun execute(): StateFlow<Point?>
 }

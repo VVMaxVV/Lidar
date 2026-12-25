@@ -1,0 +1,54 @@
+package benchmark
+
+import di.dataModule
+import kotlinx.coroutines.runBlocking
+import model.Point
+import model.Position
+import model.RayTracingConfiguration
+import model.TiltAngle
+import model.sealedClass.LocationSample
+import org.junit.Test
+import org.koin.dsl.koinApplication
+import repository.CurrentPositionRepository
+import repository.LidarDataRepository
+import repository.ObstaclesRepository
+import repository.PathRepository
+
+/** Ray tracing and A* alone, without the UI. */
+class AlgorithmBenchmark {
+    @Test
+    fun algorithms() {
+        val koin = koinApplication { modules(dataModule) }.koin
+        val lidar = koin.get<LidarDataRepository>()
+        val positions = koin.get<CurrentPositionRepository>()
+        val path = koin.get<PathRepository>()
+        koin.get<ObstaclesRepository>().setLocationSample(LocationSample.ThirdSample)
+        runBlocking {
+            lidar.setupConfiguration(RayTracingConfiguration(17, 48, 50))
+            var angle = 0
+            measure("scan", warmup = 5_000, iterations = 20_000) {
+                angle = (angle + 5) % 360
+                positions.setCurrentPosition(Position(Point(0f, 0f), TiltAngle(angle)))
+            }
+            path.clearMemorySpace()
+            // A wall between start and goal, so that A* has to go around it.
+            path.addObstacle((-20..20).map { Point(-7, it) })
+            measure("aStarAroundWall", warmup = 20, iterations = 100) {
+                check(path.getPath(Point(0, 0), Point(-15, 0)).isNotEmpty())
+            }
+            path.addObstacle((-49..50).map { Point(-9, it) })
+            measure("aStarUnreachable", warmup = 1, iterations = 5) {
+                check(path.getPath(Point(0, 0), Point(-15, 0)).isEmpty())
+            }
+        }
+    }
+
+    private suspend fun measure(name: String, warmup: Int, iterations: Int, block: suspend () -> Unit) {
+        repeat(warmup) { block() }
+        val allocated = allocatedBytes()
+        val start = System.nanoTime()
+        repeat(iterations) { block() }
+        report("$name.microsPerCall", (System.nanoTime() - start) / 1e3 / iterations)
+        report("$name.allocatedKBPerCall", (allocatedBytes() - allocated) / 1e3 / iterations)
+    }
+}

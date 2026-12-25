@@ -3,5 +3,5 @@ package useCase
 import model.RayTracingConfiguration
 
 interface SetupRayTracingConfigurationUseCase {
-    fun execute(rayTracingConfiguration: RayTracingConfiguration)
+    suspend fun execute(rayTracingConfiguration: RayTracingConfiguration)
 }

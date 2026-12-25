@@ -1,10 +1,8 @@
 package repository
+import repository.PathRepository
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import factory.RaysFactory
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import mapper.OffsetMapper
@@ -25,30 +23,37 @@ internal class LidarDataRepositoryImpl(
     private val obstacleRepository: ObstaclesRepository,
     private val raysFactory: RaysFactory,
     private val pointMapper: PointMapper,
-    private val offsetMapper: OffsetMapper
+    private val offsetMapper: OffsetMapper,
+    private val pathRepository: PathRepository
 ) : LidarDataRepository, CurrentPositionRepository {
     private var rayTracingConfiguration: RayTracingConfiguration? = null
-    private var position = mutableStateOf<Position?>(null)
+    private val position = MutableStateFlow<Position?>(null)
 
     private val distanceToCollisionFlow = MutableStateFlow<List<DistanceToCollision>>(emptyList())
     private val rayListFlow = MutableStateFlow<List<Ray>>(emptyList())
 
-    private var listPointInterception = mutableListOf<Point>()
+    private var listPointInterception = emptyList<Point>()
 
     override fun getDistanceToObstaclesCollision(): StateFlow<List<DistanceToCollision>> = distanceToCollisionFlow
 
-    override fun getRays(): Flow<List<Ray>> = rayListFlow
+    override fun getRays(): StateFlow<List<Ray>> = rayListFlow
 
-    override fun setupConfiguration(configuration: RayTracingConfiguration) {
+    override suspend fun setupConfiguration(configuration: RayTracingConfiguration) {
         rayTracingConfiguration = configuration
+        position.value?.let { scan(it) }
     }
 
     override fun getPointsInterception() = listPointInterception
 
-    override fun getCurrentPosition(): State<Position?> = position
+    override fun getCurrentPosition(): StateFlow<Position?> = position
 
     override suspend fun setCurrentPosition(position: Position) {
         this.position.value = position
+        scan(position)
+    }
+
+    private suspend fun scan(position: Position) {
+        val interceptions = mutableListOf<Point>()
         val distanceToIntersection = mutableListOf<DistanceToCollision>()
         rayTracingConfiguration?.let { configuration ->
             val aabbBox: AABBBox?
@@ -67,7 +72,6 @@ internal class LidarDataRepositoryImpl(
             }
             aabbBox?.let { box ->
                 val obstacleList = obstacleRepository.getLinesWithinPoints(box.firstPoint, box.secondPoint)
-                listPointInterception.clear()
                 raysFactory.get(
                     RayTracingConfiguration(
                         configuration.numbersOfRay - 1,
@@ -78,7 +82,7 @@ internal class LidarDataRepositoryImpl(
                 ).also { rayListFlow.value = it }.forEach { ray ->
                     getDistanceToAllIntersectionForRay(ray, obstacleList).also { allIntersectionDistanceForRay ->
                         getNearestInterceptionPoint(allIntersectionDistanceForRay)?.also { point ->
-                            listPointInterception.add(point)
+                            interceptions.add(point)
                             toNearestObstacle(position.currentCoordinates.getDistance(point)).also {
                                 distanceToIntersection.add(it)
                             }
@@ -87,7 +91,9 @@ internal class LidarDataRepositoryImpl(
                 }
             }
         }
-        distanceToCollisionFlow.emit(distanceToIntersection)
+        listPointInterception = interceptions
+        pathRepository.addObstacle(interceptions)
+        distanceToCollisionFlow.value = distanceToIntersection
     }
 
     private fun getDistanceToAllIntersectionForRay(ray: Ray, obstaclesList: List<Line>): List<Point?> {

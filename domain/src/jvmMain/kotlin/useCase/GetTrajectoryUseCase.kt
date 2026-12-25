@@ -1,8 +1,8 @@
 package useCase
+import kotlinx.coroutines.flow.StateFlow
 
-import androidx.compose.runtime.State
 import model.Point
 
 interface GetTrajectoryUseCase {
-    fun execute(): State<List<Point>>
+    fun execute(): StateFlow<List<Point>>
 }

@@ -3,6 +3,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 plugins {
     kotlin("multiplatform")
     id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jlleitschuh.gradle.ktlint")
 }
 
@@ -18,16 +19,11 @@ version = "1.0-SNAPSHOT"
 repositories {
     google()
     mavenCentral()
-    maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 }
 
 kotlin {
-    jvm {
-        compilations.all {
-            kotlinOptions.jvmTarget = "11"
-        }
-        withJava()
-    }
+    jvmToolchain(21)
+    jvm()
     sourceSets {
         val jvmMain by getting {
             dependencies {
@@ -36,8 +32,6 @@ kotlin {
                 implementation(project(":domain"))
                 implementation(project(":presenter"))
 
-                implementation("androidx.constraintlayout:constraintlayout-compose:1.0.1")
-                implementation("io.github.woody230.ktx:compose-constraint-layout:5.0.0")
             }
         }
         val jvmTest by getting

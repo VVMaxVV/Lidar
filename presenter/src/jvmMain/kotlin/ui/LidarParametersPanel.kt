@@ -17,8 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import util.consts.DefaultValues
-import viewModel.RayCalculationViewModel
-import viewModel.RefreshContentCanvasViewModel
+import viewModel.SimulatorViewModel
 
 private const val COUNTER_WIDTH = 250
 private const val COUNTER_HORIZONTAL_PADDING = 12
@@ -43,12 +42,8 @@ private const val MEASURED_LENGTH_COUNTER_STEP_VALUE = 1
 
 private const val COUNTER_DESCRIPTION_MAX_LINE = 2
 
-internal class LidarParametersFragment(
-    private val rayCalculationViewModel: RayCalculationViewModel,
-    private val refreshContentCanvasViewModel: RefreshContentCanvasViewModel
-) {
-    @Composable
-    fun display() {
+@Composable
+internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
         var numberOfRays by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_RAYS) }
         var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
         var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
@@ -117,16 +112,9 @@ internal class LidarParametersFragment(
                 }
             }
             Button(onClick = {
-                rayCalculationViewModel.setupConfiguration(
-                    numberOfRays.toInt() + 1,
-                    fovCounter,
-                    measuredRayLength,
-                    visibleRayLength
-                )
-                refreshContentCanvasViewModel.refreshContent()
+                viewModel.setupConfiguration(numberOfRays.toInt(), fovCounter, measuredRayLength, visibleRayLength)
             }) {
                 Text(text = "Set config", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         }
-    }
 }
