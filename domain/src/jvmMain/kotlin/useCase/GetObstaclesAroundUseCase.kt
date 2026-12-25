@@ -1,7 +1,7 @@
 package useCase
 
-import model.LineByOffset
+import model.Line
 
 interface GetObstaclesAroundUseCase {
-    suspend fun execute(zoneAround: Int): List<LineByOffset>
+    suspend fun execute(zoneAround: Double): List<Line>
 }

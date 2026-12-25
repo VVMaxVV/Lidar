@@ -1,7 +1,6 @@
 package benchmark
 
 import model.Position
-import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import org.koin.java.KoinJavaComponent.get
 import viewModel.Movement
@@ -12,14 +11,17 @@ class Driver(private val app: App) {
     private val viewModel: SimulatorViewModel = get(SimulatorViewModel::class.java)
 
     fun setup() {
-        viewModel.setupConfiguration(16, 48, 50, 45)
+        viewModel.setupConfiguration(16, 48.0, 50.0, 45.0)
         app.settle()
-        viewModel.setLocation(LocationSample.ThirdSample)
+        viewModel.setLocation(viewModel.locations[2])
         app.settle()
     }
 
-    /** What one key press does. */
-    fun move(movement: Movements) = viewModel.move(movement)
+    /** A short tap on a key. */
+    fun move(movement: Movements) {
+        viewModel.press(movement)
+        viewModel.release(movement)
+    }
 
     fun startAutopilot(x: Int, y: Int) {
         viewModel.setGoal(x.toString(), y.toString())

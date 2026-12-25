@@ -1,36 +1,33 @@
 package viewModel
 
-import androidx.compose.ui.geometry.Offset
-import model.LineByOffset
+import model.LidarConfiguration
+import model.Line
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 
-/** Everything the window shows. The UI only reads it. */
+/** Everything the window shows except messages. The UI only reads it. */
 internal data class SimulatorState(
     val position: Position? = null,
     val goal: Point? = null,
     val trajectory: List<Point> = emptyList(),
     /** Walls of the location, world coordinates. */
-    val walls: List<LineByOffset> = emptyList(),
-    /** Measuring rays, world coordinates. */
+    val walls: List<Line> = emptyList(),
+    /** Measuring rays up to the wall they hit, world coordinates. */
     val worldRays: List<Ray> = emptyList(),
     /** Displayed rays, sensor coordinates. */
     val sensorRays: List<Ray> = emptyList(),
     /** Detected obstacle segments, sensor coordinates. */
-    val detections: List<Pair<Offset, Offset>> = emptyList(),
-    val config: RayTracingConfiguration? = null,
-    val visibleRange: Float? = null,
+    val detections: List<Line> = emptyList(),
+    /** What the sensor view shows: the lidar configuration with the visible range. */
+    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null
 )
 
 internal enum class Movement(val buttonText: String) {
     STOPPED("Start move"),
     MOVING("Stop move"),
-    NOT_POSSIBLE("Move is not possible")
 }
 
 /** [id] makes two equal texts two different messages, so each one is shown. */

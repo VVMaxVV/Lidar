@@ -1,40 +1,31 @@
 package model
 
-import androidx.compose.ui.geometry.Offset
 import util.CHUNK_SIZE
-import util.compareTo
-import util.minus
-import util.plus
-import util.times
+import util.COORDINATE_TOLERANCE
+import util.getX
+import util.getY
 import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.sqrt
 
-data class Point(var x: Number = 0, var y: Number = 0) {
-    fun move(offset: Offset) {
-        x += offset.x
-        y += offset.y
+data class Point(val x: Double, val y: Double) {
+    constructor(x: Int, y: Int) : this(x.toDouble(), y.toDouble())
+
+    fun movedBy(dx: Double, dy: Double) = Point(x + dx, y + dy)
+
+    /** The point [distance] away in the direction [degrees], counted counterclockwise from the X axis. */
+    fun atDistance(distance: Double, degrees: Double) = Point(getX(distance, degrees, x), getY(distance, degrees, y))
+
+    fun getDistance(point: Point): Double {
+        val dx = point.x - x
+        val dy = point.y - y
+        return sqrt(dx * dx + dy * dy)
     }
 
-    fun moveTo(offset: Offset) {
-        x = offset.x
-        y = offset.y
-    }
+    fun getChunk() = Chunk(getChunkIndex(x), getChunkIndex(y))
 
-    fun scale(scaleX: Number = 1, scaleY: Number = 1) {
-        x *= scaleX
-        y *= scaleY
-    }
-
-    fun getDistance(offset: Offset) = sqrt(abs(offset.x - this.x).pow(2) + abs(offset.y - this.y).pow(2))
-
-    fun getDistance(point: Point) = sqrt(abs(point.x - this.x).pow(2) + abs(point.y - this.y).pow(2))
-
-    fun getChunk(): Chunk {
-        val xChunkIndex =
-            if (this.x >= 0) ((this.x + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt() else ((this.x - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
-        val yChunkIndex =
-            if (this.y >= 0) ((this.y + CHUNK_SIZE / 2) / CHUNK_SIZE).toInt() else ((this.y - CHUNK_SIZE / 2) / CHUNK_SIZE).toInt()
-        return Chunk(xChunkIndex, yChunkIndex)
+    /** A border between two chunks belongs to the one further from zero. */
+    private fun getChunkIndex(coordinate: Double): Int {
+        val index = ((abs(coordinate) + CHUNK_SIZE / 2 + COORDINATE_TOLERANCE) / CHUNK_SIZE).toInt()
+        return if (coordinate < 0) -index else index
     }
 }

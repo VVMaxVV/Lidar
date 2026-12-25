@@ -1,40 +1,19 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    kotlin("multiplatform")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jlleitschuh.gradle.ktlint")
-}
-
-allprojects {
-    apply {
-        plugin("org.jlleitschuh.gradle.ktlint")
-    }
-}
-
-group = "com.example"
-version = "1.0-SNAPSHOT"
-
-repositories {
-    google()
-    mavenCentral()
+    id("lidar.kotlin")
+    id("lidar.compose")
 }
 
 kotlin {
-    jvmToolchain(21)
-    jvm()
     sourceSets {
-        val jvmMain by getting {
-            dependencies {
-                implementation(project(":core"))
-                implementation(project(":data"))
-                implementation(project(":domain"))
-                implementation(project(":presenter"))
-
-            }
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":data"))
+            implementation(project(":domain"))
+            implementation(project(":presenter"))
+            implementation(compose.desktop.currentOs)
         }
-        val jvmTest by getting
     }
 }
 
@@ -44,7 +23,12 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Lidar"
-            packageVersion = "1.0.0"
+            packageVersion = version.toString()
         }
     }
+}
+
+// build-logic is a build of its own: the tasks of this one do not include its tasks
+listOf("ktlintCheck", "ktlintFormat").forEach { name ->
+    tasks.named(name) { dependsOn(gradle.includedBuild("build-logic").task(":$name")) }
 }

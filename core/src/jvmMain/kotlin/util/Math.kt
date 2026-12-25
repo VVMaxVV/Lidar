@@ -6,98 +6,87 @@ import model.Ray
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
-fun Number.toRadians() = this.toFloat() * PI / 180
+/** How far past its end a line still counts as touched, as a part of its length. */
+private const val END_TOLERANCE = 1e-9
 
-operator fun Number.plus(i: Number) = this.toFloat() + i.toFloat()
+/** Sine of the angle between two lines that are still parallel. Turned rays have such errors. */
+private const val PARALLEL_TOLERANCE = 1e-12
 
-operator fun Number.minus(i: Number) = this.toFloat() - i.toFloat()
+/** How far from the line of a way a parallel wall may be and still lie on it. */
+private const val SAME_LINE_TOLERANCE = 1e-9
 
-operator fun Number.div(i: Number) = this.toFloat() / i.toFloat()
+fun Double.toRadians() = this * PI / 180
 
-operator fun Number.times(i: Number) = this.toFloat() * i.toFloat()
+fun getX(distance: Double, angle: Double, currentPositionX: Double = 0.0) =
+    cos(angle.toRadians()) * distance + currentPositionX
 
-operator fun Number.rem(i: Number) = this.toFloat() % i.toFloat()
+fun getY(distance: Double, angle: Double, currentPositionY: Double = 0.0) =
+    sin(angle.toRadians()) * distance + currentPositionY
 
-operator fun Number.compareTo(number: Number): Int {
-    val result = this - number
-    return when {
-        result < 0 -> -1
-        result == 0f -> 0
-        else -> 1
-    }
-}
+fun getPointIntersectionOfLines(ray: Ray, line: Line): Point? =
+    getIntersection(ray.start, ray.end, line.startPoint, line.endPoint)
 
-fun getX(distance: Number, angle: Number, currentPositionX: Number = 0.0) =
-    cos(angle.toDouble().toRadians()) * distance + currentPositionX
-
-fun getY(distance: Number, angle: Number, currentPositionY: Number = 0.0) =
-    sin(angle.toDouble().toRadians()) * distance + currentPositionY
-
-fun getDistanceToIntersection(firstLine: Ray, secondLine: Ray): Number? =
-    getPointIntersectionOfLines(firstLine, secondLine)?.getDistance(firstLine.start)
-
-fun getPointIntersectionOfLines(firstLine: Ray, secondLine: Ray): Point? {
-    val denominator =
-        (firstLine.start.x - firstLine.end.x) * (secondLine.start.y - secondLine.end.y) -
-            (firstLine.start.y - firstLine.end.y) * (secondLine.start.x - secondLine.end.x)
-    if (denominator == 0f) {
-        return null
-    }
-
-    val t =
-        (
-            (firstLine.start.x - secondLine.start.x) * (secondLine.start.y - secondLine.end.y) -
-                (firstLine.start.y - secondLine.start.y) *
-                (secondLine.start.x - secondLine.end.x)
-            ) / denominator
-    val u =
-        -(
-            (firstLine.start.x - firstLine.end.x) * (firstLine.start.y - secondLine.start.y) -
-                (firstLine.start.y - firstLine.end.y) *
-                (firstLine.start.x - secondLine.start.x)
-            ) / denominator
-
-    if (t in 0f..1f && u in 0f..1f) {
-        val x = firstLine.start.x + t * (firstLine.end.x - firstLine.start.x)
-        val y = firstLine.start.y + t * (firstLine.end.y - firstLine.start.y)
-        return Point(x, y)
-    }
-
-    return null
-}
-
-fun getPointIntersectionOfLines(firstLine: Line, secondLine: Line): Point? {
-    val denominator =
-        (firstLine.startPoint.x - firstLine.endPoint.x) * (secondLine.startPoint.y - secondLine.endPoint.y) -
-            (firstLine.startPoint.y - firstLine.endPoint.y) * (secondLine.startPoint.x - secondLine.endPoint.x)
-    if (denominator == 0f) {
-        return null
-    }
-
-    val t =
-        (
-            (firstLine.startPoint.x - secondLine.startPoint.x) * (secondLine.startPoint.y - secondLine.endPoint.y) -
-                (firstLine.startPoint.y - secondLine.startPoint.y) *
-                (secondLine.startPoint.x - secondLine.endPoint.x)
-            ) / denominator
-    val u =
-        -(
-            (firstLine.startPoint.x - firstLine.endPoint.x) * (firstLine.startPoint.y - secondLine.startPoint.y) -
-                (firstLine.startPoint.y - firstLine.endPoint.y) *
-                (firstLine.startPoint.x - secondLine.startPoint.x)
-            ) / denominator
-
-    if (t in 0f..1f && u in 0f..1f) {
-        val x = firstLine.startPoint.x + t * (firstLine.endPoint.x - firstLine.startPoint.x)
-        val y = firstLine.startPoint.y + t * (firstLine.endPoint.y - firstLine.startPoint.y)
-        return Point(x, y)
-    }
-
-    return null
-}
+fun getPointIntersectionOfLines(firstLine: Line, secondLine: Line): Point? =
+    getIntersection(firstLine.startPoint, firstLine.endPoint, secondLine.startPoint, secondLine.endPoint)
 
 fun isLineIntersection(firstLine: Line, secondLine: Line) = getPointIntersectionOfLines(firstLine, secondLine) != null
 
-fun Number.equals(other: Number, epsilon: Double) = abs(this.toDouble() - other.toDouble()) < epsilon
+/** The point of [line] nearest to [point]. */
+fun getNearestPoint(point: Point, line: Line): Point {
+    val dx = line.endPoint.x - line.startPoint.x
+    val dy = line.endPoint.y - line.startPoint.y
+    val lengthSquared = dx * dx + dy * dy
+    if (lengthSquared == 0.0) return line.startPoint
+
+    val along = ((point.x - line.startPoint.x) * dx + (point.y - line.startPoint.y) * dy) / lengthSquared
+    val nearest = along.coerceIn(0.0, 1.0)
+    return line.startPoint.movedBy(nearest * dx, nearest * dy)
+}
+
+/** The shortest distance from [point] to any point of [line]. */
+fun getDistance(point: Point, line: Line) = point.getDistance(getNearestPoint(point, line))
+
+/** The shortest distance between two lines, zero if they meet. */
+fun getDistance(firstLine: Line, secondLine: Line): Double {
+    if (isLineIntersection(firstLine, secondLine)) return 0.0
+    // Lines that do not meet are nearest at one of the four ends
+    return minOf(
+        getDistance(firstLine.startPoint, secondLine),
+        getDistance(firstLine.endPoint, secondLine),
+        getDistance(secondLine.startPoint, firstLine),
+        getDistance(secondLine.endPoint, firstLine),
+    )
+}
+
+/** Where the way from [start] to [end] first meets the wall, or null. A way along the wall meets it too. */
+private fun getIntersection(start: Point, end: Point, wallStart: Point, wallEnd: Point): Point? {
+    val dx = end.x - start.x
+    val dy = end.y - start.y
+    val wallDx = wallEnd.x - wallStart.x
+    val wallDy = wallEnd.y - wallStart.y
+    val denominator = dx * wallDy - dy * wallDx
+    val length = hypot(dx, dy)
+    val wallLength = hypot(wallDx, wallDy)
+    if (length == 0.0 || wallLength == 0.0) return null
+
+    val toWallX = wallStart.x - start.x
+    val toWallY = wallStart.y - start.y
+    if (abs(denominator) <= PARALLEL_TOLERANCE * length * wallLength) {
+        if (abs(toWallX * dy - toWallY * dx) > SAME_LINE_TOLERANCE * length) return null
+        // Both are on one line. The nearest common point is where the wall begins, seen from the start.
+        val first = (toWallX * dx + toWallY * dy) / (length * length)
+        val second = first + (wallDx * dx + wallDy * dy) / (length * length)
+        val nearest = maxOf(minOf(first, second), 0.0)
+        if (maxOf(first, second) < 0.0 || nearest > 1 + END_TOLERANCE) return null
+        return Point(start.x + nearest * dx, start.y + nearest * dy)
+    }
+
+    val t = (toWallX * wallDy - toWallY * wallDx) / denominator
+    val u = (toWallX * dy - toWallY * dx) / denominator
+    // No tolerance at the start, so that a robot next to a wall can always drive away from it.
+    if (t !in 0.0..1 + END_TOLERANCE || u !in -END_TOLERANCE..1 + END_TOLERANCE) return null
+    return Point(start.x + t * dx, start.y + t * dy)
+}

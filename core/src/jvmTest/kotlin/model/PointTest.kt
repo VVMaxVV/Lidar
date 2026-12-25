@@ -1,105 +1,46 @@
 package model
 
-import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import util.plus
-import util.times
 import kotlin.math.sqrt
 
 internal class PointTest {
-    private val pointXCoordinates = (0..10).random()
-    private val pointYCoordinates = (0..10).random()
-    private val offsetXValue = (0..10).random().toFloat()
-    private val offsetYValue = (0..10).random().toFloat()
-    private val scaleX = (0..10).random()
-    private val scaleY = (0..10).random()
-
-    private fun getPoint() = Point(pointXCoordinates, pointYCoordinates)
-
-    private fun getOffset() = Offset(offsetXValue, offsetYValue)
-
     @Test
-    fun `GIVEN point WHEN the move method is called THEN the point changes the value`() {
-        // GIVEN
-        val point = getPoint()
-        val offset = getOffset()
-
-        // WHEN
-        point.move(offset)
-
-        // THEN
-        assertEquals(getPoint().x + getOffset().x, point.x)
-        assertEquals(getPoint().y + getOffset().y, point.y)
+    fun `GIVEN whole coordinates THEN the point equals the one with fractional type`() {
+        assertEquals(Point(1.0, 1.0), Point(1, 1))
+        assertEquals(Point(1.0, 1.0).hashCode(), Point(1, 1).hashCode())
     }
 
     @Test
-    fun `GIVEN point WHEN the moveTo method is called THEN the point changes the value`() {
-        // GIVEN
-        val point = getPoint()
-        val offset = getOffset()
-
-        // WHEN
-        point.moveTo(offset)
-
-        // THEN
-        assertEquals(getOffset().x, point.x)
-        assertEquals(getOffset().y, point.y)
+    fun `GIVEN coordinate that does not fit in Float THEN it is kept exactly`() {
+        assertEquals(16_777_217.5, Point(16_777_216.5, 0.0).movedBy(1.0, 0.0).x, 0.0)
     }
 
     @Test
-    fun `GIVEN point WHEN the scale method is called with two arg THEN the point coordinates multiplied by the scale values`() {
-        // GIVEN
-        val point = getPoint()
-        val scaleX = scaleX
-        val scaleY = scaleY
+    fun `GIVEN point WHEN moved THEN a new point is returned and the old one stays`() {
+        val point = Point(3, 4)
 
-        // WHEN
-        point.scale(scaleX, scaleY)
-
-        // THEN
-        assertEquals(getPoint().x * scaleX, point.x)
-        assertEquals(getPoint().y * scaleY, point.y)
+        assertEquals(Point(5.5, 3.0), point.movedBy(2.5, -1.0))
+        assertEquals(Point(3, 4), point)
     }
 
     @Test
-    fun `GIVEN point WHEN the scale method is called with xScale arg THEN the point x coordinate multiplied by the scale value`() {
-        // GIVEN
-        val point = getPoint()
-        val scaleX = scaleX
+    fun `GIVEN direction and distance THEN the point lies there`() {
+        val point = Point(1, 1).atDistance(sqrt(2.0), 45.0)
 
-        // WHEN
-        point.scale(scaleX = scaleX)
-
-        // THEN
-        assertEquals(getPoint().x * scaleX, point.x)
-        assertEquals(getPoint().y.toFloat(), point.y)
+        assertEquals(2.0, point.x, 1e-9)
+        assertEquals(2.0, point.y, 1e-9)
     }
 
     @Test
-    fun `GIVEN point WHEN the scale method is called with yScale arg THEN the point y coordinate multiplied by the scale value`() {
-        // GIVEN
-        val point = getPoint()
-        val scaleY = scaleY
-
-        // WHEN
-        point.scale(scaleY = scaleY)
-
-        // THEN
-        assertEquals(getPoint().x.toFloat(), point.x)
-        assertEquals(getPoint().y * scaleY, point.y)
+    fun `GIVEN two points THEN the distance between them is found`() {
+        assertEquals(2 * sqrt(2.0), Point(0, 0).getDistance(Point(2, 2)), 1e-9)
     }
 
     @Test
-    fun `GIVEN point WHEN the getDistance method is called with yScale arg THEN returned value between point and offset`() {
-        // GIVEN
-        val point = Point(0, 0)
-        val offset = Offset(2f, 2f)
-
-        // WHEN
-        val distance = point.getDistance(offset)
-
-        // THEN
-        assertEquals(distance, 2 * sqrt(2f))
+    fun `GIVEN coordinate just below a chunk border THEN it belongs to the same chunk as the border`() {
+        assertEquals(Chunk(1, -1), Point(5, -5).getChunk())
+        assertEquals(Chunk(1, -1), Point(4.999999999999999, -4.999999999999999).getChunk())
+        assertEquals(Chunk(0, 0), Point(4.9, -4.9).getChunk())
     }
 }

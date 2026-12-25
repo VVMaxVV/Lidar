@@ -1,17 +1,15 @@
 package model
 
-import util.minus
+import kotlin.math.atan2
 
-class Position(val currentCoordinates: Point, val currentTiltAngle: TiltAngle) {
-    fun rotateOnXPlane(angle: Float): Position {
-        return Position(currentCoordinates, currentTiltAngle.rotateOnXPlane(angle))
-    }
+data class Position(val currentCoordinates: Point, val currentTiltAngle: TiltAngle) {
+    fun rotatedBy(degrees: Double) = copy(currentTiltAngle = currentTiltAngle.rotatedBy(degrees))
 
-    fun setAngle(angle: Float): Position {
-        return Position(currentCoordinates, currentTiltAngle.rotateOnXPlane(angle - currentTiltAngle.getAngleOnXPlane))
-    }
+    fun movedTo(point: Point) = copy(currentCoordinates = point)
 
-    fun setCoordinate(point: Point): Position {
-        return Position(point.copy(), currentTiltAngle)
-    }
+    /** The shortest signed turn that makes the robot look at [point]. */
+    fun turnTo(point: Point) = currentTiltAngle.turnTo(currentCoordinates.headingTo(point))
 }
+
+/** The heading of a robot that looks from this point to [other]. */
+fun Point.headingTo(other: Point) = TiltAngle.ofDegrees(Math.toDegrees(atan2(other.y - y, other.x - x)) - 90)

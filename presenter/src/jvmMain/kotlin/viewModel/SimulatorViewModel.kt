@@ -1,143 +1,143 @@
 package viewModel
 
 import exception.GoalPointNotDefinedException
+import exception.GoalTooFarException
 import exception.PathNotExistException
+import exception.RobotStuckException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import androidx.compose.ui.geometry.Offset
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import model.Ray
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.runningFold
-import model.LineByOffset
 import mapper.DistanceToCollisionMapper
+import model.LidarConfiguration
+import model.Line
+import model.Location
 import model.Point
 import model.Position
-import model.RayTracingConfiguration
-import model.TiltAngle
-import model.sealedClass.LocationSample
+import model.Ray
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
+import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
-import useCase.GetDistanceToCollisionUseCase
 import useCase.GetGoalPointUseCase
+import useCase.GetLocationsUseCase
 import useCase.GetObstaclesAroundUseCase
-import useCase.GetRaysOnPlaneUseCase
+import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
-import useCase.MoveUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
-import useCase.SetupRayTracingConfigurationUseCase
+import useCase.SetupLidarConfigurationUseCase
+import util.consts.DefaultValues
 
-private const val MINI_MAP_RANGE = 50
+private const val MINI_MAP_RANGE = 50.0
 
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
-    val config: RayTracingConfiguration? = null,
-    val visibleRange: Float? = null,
+    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null,
     /** Grows with every location switch, so that walls are read again even at the same position. */
-    val location: Int = 0
+    val location: Int = 0,
 )
 
-private data class View(val config: RayTracingConfiguration?, val visibleRange: Float?)
-
 /** A view together with the displayed rays built for it. */
-private data class Sensor(val view: View, val rays: List<Ray>)
+private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
 
-private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Pair<Offset, Offset>>)
+private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
 
 /** A position together with the walls around it. */
-private data class Surroundings(val location: Int, val position: Position?, val walls: List<LineByOffset>)
+private data class Surroundings(val location: Int, val position: Position?, val walls: List<Line>)
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
     private val setSampleLocationUseCase: SetSampleLocationUseCase,
-    private val setupRayTracingConfigurationUseCase: SetupRayTracingConfigurationUseCase,
-    private val moveUseCase: MoveUseCase,
+    private val setupLidarConfigurationUseCase: SetupLidarConfigurationUseCase,
+    private val driveUseCase: DriveUseCase,
     private val moveToGoalUseCase: MoveToGoalUseCase,
     private val clearTrajectoryUseCase: ClearTrajectoryUseCase,
     private val getUiRaysUseCase: GetUiRaysUseCase,
     private val getObstaclesAroundUseCase: GetObstaclesAroundUseCase,
     private val distanceToCollisionMapper: DistanceToCollisionMapper,
+    private val controls: Controls,
+    dispatcher: CoroutineDispatcher,
     getCurrentPositionUseCase: GetCurrentPositionUseCase,
+    getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
-    getRaysOnPlaneUseCase: GetRaysOnPlaneUseCase,
-    getDistanceToCollisionUseCase: GetDistanceToCollisionUseCase
+    getScanResultUseCase: GetScanResultUseCase,
 ) {
-    // All commands run one at a time, so the repositories are never changed from two threads.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val settings = MutableStateFlow(UiSettings())
-    private var moveToGoalJob: Job? = null
-    private var messageId = 0L
+
+    private val messages = MutableStateFlow<Message?>(null)
+
+    /** The last message. It does not go through [state], so it is shown even if the state fails. */
+    val message: StateFlow<Message?> = messages
+
+    /** Shows what no command expected. Cancellation does not come here. */
+    private val errorHandler = CoroutineExceptionHandler { _, error -> showError("Unexpected error", error) }
+
+    // All commands run one at a time, so the repositories are never changed from two threads.
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher.limitedParallelism(1) + errorHandler)
+
+    /** The only coroutine that moves the robot: the autopilot or the manual control. Commands replace it. */
+    private var drive: Job? = null
+
+    /** The locations that can be selected, the first one is selected at start. */
+    val locations: List<Location> = getLocationsUseCase.execute()
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays or walls.
     private val surroundings = combine(
         settings.map { it.location }.distinctUntilChanged(),
-        getCurrentPositionUseCase.execute()
+        getCurrentPositionUseCase.execute(),
     ) { location, position -> location to position }
         .runningFold(null as Surroundings?) { previous, (location, position) ->
+            // Walls are looked up by chunks, so the same ones are found from anywhere in a chunk.
             val moved = previous == null ||
                 previous.location != location ||
-                previous.position?.currentCoordinates != position?.currentCoordinates
+                previous.position?.currentCoordinates?.getChunk() != position?.currentCoordinates?.getChunk()
             val walls = if (moved) getObstaclesAroundUseCase.execute(MINI_MAP_RANGE) else previous!!.walls
             Surroundings(location, position, walls)
         }
         .filterNotNull()
 
     private val sensor = settings
-        .map { View(it.config, it.visibleRange) }
+        .map { it.view }
         .distinctUntilChanged()
-        .map { view ->
-            val (config, range) = view
-            val rays = if (config == null || range == null) {
-                emptyList()
-            } else {
-                getUiRaysUseCase.execute(RayTracingConfiguration(config.numbersOfRay, config.horizontalFov, range))
-            }
-            Sensor(view, rays)
-        }
+        .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
 
-    private val scan = combine(
-        getRaysOnPlaneUseCase.execute(),
-        getDistanceToCollisionUseCase.execute(),
-        sensor
-    ) { rays, distances, sensor ->
-        val (config, range) = sensor.view
-        val detections = if (config == null || range == null) {
-            emptyList()
-        } else {
-            distanceToCollisionMapper.toOffsetsOnView(distances, range, config)
-        }
-        Scan(sensor, rays, detections)
+    private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
+        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
+        val worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) }
+        Scan(sensor, worldRays, detections)
     }
 
+    /** After an error in its calculation it never changes again, only a message tells about it. */
     val state: StateFlow<SimulatorState> = combine(
         settings,
         surroundings,
         getGoalPointUseCase.execute(),
         getTrajectoryUseCase.execute(),
-        scan
+        scan,
     ) { ui, surroundings, goal, trajectory, scan ->
         SimulatorState(
             position = surroundings.position,
@@ -147,37 +147,63 @@ internal class SimulatorViewModel(
             worldRays = scan.worldRays,
             sensorRays = scan.sensor.rays,
             detections = scan.detections,
-            config = scan.sensor.view.config,
-            visibleRange = scan.sensor.view.visibleRange,
+            view = scan.sensor.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
-            message = ui.message
         )
-    }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
+    }
+        .catch { showError("The picture is frozen, restart the app", it) }
+        .stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     init {
-        scope.launch { setCurrentPositionUseCase.execute(startPosition()) }
+        // The same values the parameters panel starts with.
+        setupConfiguration(
+            DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
+            DefaultValues.DEFAULT_HORIZONTAL_FOV.toDouble(),
+            DefaultValues.DEFAULT_MEASURE_RAY_LENGTH.toDouble(),
+            DefaultValues.DEFAULT_APPARENT_RAY_LENGTH.toDouble(),
+        )
+        scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
-    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Number, measuredRange: Number, visibleRange: Number) {
+    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
+        val config: LidarConfiguration
+        val view: LidarConfiguration
+        try {
+            config = LidarConfiguration(numberOfSectors, horizontalFov, measuredRange)
+            view = config.copy(maxRange = visibleRange)
+        } catch (_: IllegalArgumentException) {
+            showMessage("Incorrect lidar configuration")
+            return
+        }
         scope.launch {
-            val config = RayTracingConfiguration(numberOfSectors + 1, horizontalFov, measuredRange)
-            setupRayTracingConfigurationUseCase.execute(config)
-            settings.update { it.copy(config = config, visibleRange = visibleRange.toFloat()) }
+            setupLidarConfigurationUseCase.execute(config)
+            settings.update { it.copy(view = view) }
         }
     }
 
-    fun move(movement: Movements) {
+    /** A control is pressed. It moves the robot until it is released, and takes over from the autopilot. */
+    fun press(movement: Movements) {
         scope.launch {
-            moveUseCase.execute(movement)
+            stopAutopilot()
+            controls.press(movement)
+            if (drive?.isActive != true) drive = scope.launch { driveUseCase.execute(controls::getMotion) }
         }
     }
 
-    fun setLocation(sample: LocationSample) {
+    fun release(movement: Movements) {
+        scope.launch { controls.release(movement) }
+    }
+
+    /** Stops the manual driving at once, when the keys can no longer be followed. */
+    fun releaseAll() {
+        scope.launch { controls.releaseAll() }
+    }
+
+    fun setLocation(location: Location) {
         scope.launch {
-            stopMoving()
-            setSampleLocationUseCase.execute(sample)
-            setCurrentPositionUseCase.execute(startPosition())
+            stopDriving()
+            setSampleLocationUseCase.execute(location)
             settings.update { it.copy(location = it.location + 1) }
         }
     }
@@ -188,31 +214,51 @@ internal class SimulatorViewModel(
         if (goalX == null || goalY == null) {
             showMessage("Incorrect goal coordinate")
         } else {
-            setGoalPointUseCase.execute(Point(goalX, goalY))
+            scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
         }
     }
 
     fun toggleMoveToGoal() {
         scope.launch {
-            if (moveToGoalJob?.isActive == true) {
-                stopMoving()
-                return@launch
-            }
-            settings.update { it.copy(movement = Movement.MOVING) }
-            moveToGoalJob = scope.launch {
-                try {
-                    moveToGoalUseCase.execute()
+            val isMoving = settings.value.movement == Movement.MOVING
+            stopDriving()
+            if (!isMoving) startAutopilot()
+        }
+    }
+
+    private fun startAutopilot() {
+        settings.update { it.copy(movement = Movement.MOVING) }
+        drive = scope.launch {
+            try {
+                moveToGoalUseCase.execute()
+                showMessage("Destination reached")
+            } catch (_: PathNotExistException) {
+                showMessage("Path to goal not exist")
+            } catch (_: GoalPointNotDefinedException) {
+                showMessage("Goal point not defined")
+            } catch (_: GoalTooFarException) {
+                showMessage("Goal is too far")
+            } catch (_: RobotStuckException) {
+                showMessage("Robot is stuck on the way to the goal")
+            } finally {
+                // However the drive ends, unless a command has already replaced it.
+                if (drive === currentCoroutineContext().job) {
                     settings.update { it.copy(movement = Movement.STOPPED) }
-                    showMessage("Destination reached")
-                } catch (e: PathNotExistException) {
-                    settings.update { it.copy(movement = Movement.NOT_POSSIBLE) }
-                    showMessage("Path to goal not exist")
-                } catch (e: GoalPointNotDefinedException) {
-                    settings.update { it.copy(movement = Movement.STOPPED) }
-                    showMessage("Goal point not defined")
                 }
             }
         }
+    }
+
+    private fun stopAutopilot() {
+        if (settings.value.movement == Movement.MOVING) stopDriving()
+    }
+
+    /** Nothing moves the robot after this. */
+    private fun stopDriving() {
+        controls.releaseAll()
+        drive?.cancel()
+        drive = null
+        settings.update { it.copy(movement = Movement.STOPPED) }
     }
 
     fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
@@ -221,14 +267,10 @@ internal class SimulatorViewModel(
         scope.launch { clearTrajectoryUseCase.execute() }
     }
 
-    private fun stopMoving() {
-        moveToGoalJob?.cancel()
-        settings.update { it.copy(movement = Movement.STOPPED) }
+    private fun showError(text: String, error: Throwable) {
+        error.printStackTrace()
+        showMessage("$text: ${error.message ?: error.javaClass.simpleName}")
     }
 
-    private fun showMessage(text: String) {
-        settings.update { it.copy(message = Message(++messageId, text)) }
-    }
-
-    private fun startPosition() = Position(Point(0f, 0f), TiltAngle(0))
+    private fun showMessage(text: String) = messages.update { Message((it?.id ?: 0) + 1, text) }
 }

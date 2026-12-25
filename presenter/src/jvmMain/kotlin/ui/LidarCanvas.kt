@@ -1,7 +1,6 @@
 package ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -10,58 +9,93 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import model.LidarConfiguration
+import model.Line
+import model.Ray
 import util.Viewport
 import util.consts.DefaultValues
 import util.getX
-import viewModel.SimulatorState
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val PLOT_WIDTH = 600.dp
-private val PLOT_HEIGHT = 400.dp
+private const val PLOT_ASPECT_RATIO = 1.5f
 private val LEFT_AXIS = 64.dp
 private val BOTTOM_AXIS = 40.dp
 private val PADDING = 16.dp
+
+// Room for half of the last label under the plot
+private val RIGHT_PADDING = 24.dp
 private val TICK = 8.dp
 private val labelStyle = TextStyle(fontSize = 16.sp)
 
-/** What the sensor sees: it sits at the bottom centre and looks up. */
+/**
+ * What the sensor sees: it sits at the bottom centre and looks up.
+ *
+ * It gets only what it shows, so it is not drawn again when the robot has moved without a new scan.
+ */
 @Composable
-internal fun LidarCanvas(state: SimulatorState, modifier: Modifier = Modifier) {
-    val textMeasurer = rememberTextMeasurer()
-    Canvas(modifier.size(LEFT_AXIS + PLOT_WIDTH + PADDING, PADDING + PLOT_HEIGHT + BOTTOM_AXIS)) {
-        val plot = Size(PLOT_WIDTH.toPx(), PLOT_HEIGHT.toPx())
+internal fun LidarCanvas(
+    view: LidarConfiguration?,
+    rays: List<Ray>,
+    detections: List<Line>,
+    modifier: Modifier = Modifier,
+) {
+    // Room for every axis label: with fewer places each draw lays all of them out again
+    val textMeasurer = rememberTextMeasurer(
+        cacheSize = DefaultValues.NUM_VERTICAL_SCALE_LINES + DefaultValues.NUM_HORIZONTAL_SCALE_LINES,
+    )
+    Canvas(modifier.fitPlot()) {
+        val plot = Size(
+            width = size.width - (LEFT_AXIS + RIGHT_PADDING).toPx(),
+            height = size.height - (PADDING + BOTTOM_AXIS).toPx(),
+        )
         translate(LEFT_AXIS.toPx(), PADDING.toPx()) {
             drawRect(Color.Black, size = plot)
 
-            val depth = state.visibleRange ?: return@translate
-            val fov = state.config?.horizontalFov ?: return@translate
-            if (depth <= 0f) return@translate
-            val halfWidth = getX(depth, 90 - fov.toFloat() / 2).toFloat()
+            if (view == null) return@translate
+            val depth = view.maxRange.toFloat()
+            val halfWidth = getX(view.maxRange, 90 - view.horizontalFov / 2).toFloat()
 
             drawAxes(textMeasurer, plot, halfWidth, depth)
             clipRect(0f, 0f, plot.width, plot.height) {
-                drawScan(state, Viewport.sensor(plot, halfWidth, depth))
+                drawScan(rays, detections, Viewport.sensor(plot, halfWidth, depth))
             }
         }
     }
 }
 
-private fun DrawScope.drawScan(state: SimulatorState, viewport: Viewport) {
-    state.sensorRays.forEach {
+/** The biggest plot with its axes that fits, the plot keeps its aspect ratio. */
+private fun Modifier.fitPlot() = layout { measurable, constraints ->
+    val axisWidth = (LEFT_AXIS + RIGHT_PADDING).roundToPx()
+    val axisHeight = (PADDING + BOTTOM_AXIS).roundToPx()
+    var plotWidth = constraints.maxWidth - axisWidth
+    if (constraints.hasBoundedHeight) {
+        plotWidth = min(plotWidth, ((constraints.maxHeight - axisHeight) * PLOT_ASPECT_RATIO).toInt())
+    }
+    plotWidth = plotWidth.coerceAtLeast(0)
+    val height = (plotWidth / PLOT_ASPECT_RATIO).roundToInt() + axisHeight
+    val placeable = measurable.measure(Constraints.fixed(plotWidth + axisWidth, height))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+private fun DrawScope.drawScan(rays: List<Ray>, detections: List<Line>, viewport: Viewport) {
+    rays.forEach {
         drawLine(DefaultValues.raysColor, viewport.toScreen(it.start), viewport.toScreen(it.end))
     }
-    state.detections.forEach { (from, to) ->
+    detections.forEach { (from, to) ->
         drawLine(
             color = DefaultValues.collisionPointsColor,
             start = viewport.toScreen(from),
             end = viewport.toScreen(to),
-            strokeWidth = DefaultValues.COLLISION_LINE_WIDTH.dp.toPx()
+            strokeWidth = DefaultValues.COLLISION_LINE_WIDTH.dp.toPx(),
         )
     }
 }

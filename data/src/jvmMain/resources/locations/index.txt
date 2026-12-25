@@ -1,0 +1,4 @@
+# Location files in the order of their buttons; the first one is selected at start.
+first.txt
+second.txt
+third.txt

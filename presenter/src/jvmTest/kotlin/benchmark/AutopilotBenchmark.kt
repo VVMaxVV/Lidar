@@ -1,5 +1,6 @@
 package benchmark
 
+import model.Point
 import org.junit.Test
 
 class AutopilotBenchmark {
@@ -21,8 +22,7 @@ class AutopilotBenchmark {
             Thread.sleep(1)
         }
         val seconds = (System.nanoTime() - start) / 1e9
-        val position = driver.position()
-        val reached = position != null && position.currentCoordinates.getDistance(model.Point(-15, 0)) <= 1
+        val reached = driver.position()?.currentCoordinates == Point(-15, 0)
         report("autopilot.reachedGoal", if (reached) 1 else 0)
         report("autopilot.seconds", seconds)
         report("autopilot.pathSearches", Calls.pathSearches.get() - searches)

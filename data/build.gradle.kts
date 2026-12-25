@@ -1,29 +1,15 @@
 plugins {
-    kotlin("multiplatform")
-}
-
-group = "com.lidar"
-version = "1.0-SNAPSHOT"
-
-repositories {
-    mavenCentral()
-    google()
+    id("lidar.kotlin")
 }
 
 kotlin {
-    jvmToolchain(21)
-    jvm()
     sourceSets {
-        val jvmMain by getting {
-            dependencies {
-                implementation(project(":core"))
-                implementation(project(":domain"))
-            }
+        jvmTest.dependencies {
+            implementation(libs.coroutines.test)
         }
-        val jvmTest by getting {
-            dependencies {
-                implementation("junit:junit:4.13.2")
-            }
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":domain"))
         }
     }
 }

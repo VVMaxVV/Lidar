@@ -1,0 +1,18 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+# Composable functions are named like classes
+ktlint_function_naming_ignore_when_annotated_with = Composable
+max_line_length = 120
+# Long test names
+ktlint_ignore_back_ticked_identifier = true
+
+[*.{yml,yaml}]
+indent_size = 2

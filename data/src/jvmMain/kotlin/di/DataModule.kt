@@ -2,10 +2,9 @@ package di
 
 import org.koin.dsl.module
 
-val dataModule = module {
+fun dataModule() = module {
     includes(
-        factoryModule,
-        repositoryModule,
-        mapperDataModule
+        factoryModule(),
+        repositoryModule(),
     )
 }

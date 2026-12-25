@@ -1,34 +1,21 @@
 plugins {
-    kotlin("multiplatform")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
-
-group = "com.lidar"
-version = "1.0-SNAPSHOT"
-
-repositories {
-    mavenCentral()
-    google()
+    id("lidar.kotlin")
+    id("lidar.compose")
 }
 
 kotlin {
-    jvmToolchain(21)
-    jvm()
     sourceSets {
-        val jvmTest by getting {
-            dependencies {
-                implementation(project(":data"))
-                implementation("junit:junit:4.13.2")
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-debug:1.11.0")
-            }
+        jvmTest.dependencies {
+            implementation(project(":data"))
+            implementation(libs.coroutines.debug)
+            implementation(libs.coroutines.test)
+            implementation(compose.desktop.uiTestJUnit4)
         }
-        val jvmMain by getting {
-            dependencies {
-                implementation(project(":core"))
-                implementation(project(":domain"))
-
-            }
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":domain"))
+            implementation(compose.desktop.currentOs)
+            implementation(libs.material.icons.extended)
         }
     }
 }

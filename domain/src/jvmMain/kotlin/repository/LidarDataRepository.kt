@@ -1,16 +1,14 @@
 package repository
 
 import kotlinx.coroutines.flow.StateFlow
-import model.Point
-import model.Ray
-import model.RayTracingConfiguration
-import model.sealedClass.DistanceToCollision
+import model.LidarConfiguration
+import model.ScanResult
 
 interface LidarDataRepository {
-    fun getDistanceToObstaclesCollision(): StateFlow<List<DistanceToCollision>>
+    fun getConfiguration(): StateFlow<LidarConfiguration?>
+    fun setConfiguration(configuration: LidarConfiguration)
 
-    fun getRays(): StateFlow<List<Ray>>
-
-    suspend fun setupConfiguration(configuration: RayTracingConfiguration)
-    fun getPointsInterception(): List<Point>
+    /** The last scan; empty until there is one. */
+    fun getScanResult(): StateFlow<ScanResult>
+    fun setScanResult(result: ScanResult)
 }

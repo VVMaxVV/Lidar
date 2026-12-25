@@ -1,71 +1,117 @@
 package useCase.impl
-import kotlin.math.abs
 
 import exception.CurrentPositionNotDefinedException
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
-import kotlinx.coroutines.delay
+import exception.RobotStuckException
+import model.Motion
+import model.Point
 import model.Position
-import model.sealedClass.Movements
+import model.Robot
+import model.headingTo
 import repository.CurrentPositionRepository
 import repository.GoalPointRepository
+import repository.PathRepository
+import service.SimulationLoop
+import service.Steering
 import useCase.GetPathUseCase
 import useCase.IsMovePossibleUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import kotlin.time.DurationUnit
 
-private const val STEP_DELAY_MS = 100L
-private const val STEP_THRESHOLD = 0.9f
-private const val ROTATION_STEP = 10f
-private const val ANGLE_TOLERANCE = 0.5f
+/** From here the robot is put exactly at the goal. */
+private const val GOAL_TOLERANCE = 0.01
+
+/** A path point is passed at this distance: the robot still fits between the walls of the next part. */
+private const val PASS_DISTANCE = Robot.CLEARANCE - Robot.RADIUS
+
+/** The robot gives up when walls have stopped it so many times at one place, or when it only plans and does not go. */
+private const val MAX_CONTACTS = 5
+private const val MAX_PLANS = 100
+private const val SAME_PLACE = 0.5
 
 internal class MoveToGoalUseCaseImpl(
     private val currentPositionRepository: CurrentPositionRepository,
-    private val getPathUseCase: GetPathUseCase,
     private val goalPointRepository: GoalPointRepository,
+    private val pathRepository: PathRepository,
+    private val getPathUseCase: GetPathUseCase,
     private val isMovePossibleUseCase: IsMovePossibleUseCase,
-    private val moveUseCase: MoveUseCase
+    private val moveUseCase: MoveUseCase,
+    private val steering: Steering,
+    private val loop: SimulationLoop,
 ) : MoveToGoalUseCase {
+    /** What is left of the path to [goal]. */
+    private class Route(val goal: Point, var points: List<Point>)
+
     override suspend fun execute() {
-        currentPosition()
-        val goal = goalPointRepository.getGoalPoint().value ?: throw GoalPointNotDefinedException()
-        while (currentPosition().currentCoordinates.getDistance(goal) > 1) {
-            val path = getPathUseCase.execute(currentPosition().currentCoordinates, goal)
-            if (path.size < 2) throw PathNotExistException()
-            // The direction comes from two neighbouring path points, not from the robot position:
-            // that one is fractional and may be less than a step away from the next point.
-            for ((from, point) in path.zipWithNext()) {
-                val dx = point.x.toFloat() - from.x.toFloat()
-                val dy = point.y.toFloat() - from.y.toFloat()
-                when {
-                    dy >= STEP_THRESHOLD -> rotateUntil(0f)
-                    dx <= -STEP_THRESHOLD -> rotateUntil(90f)
-                    dy <= -STEP_THRESHOLD -> rotateUntil(180f)
-                    dx >= STEP_THRESHOLD -> rotateUntil(270f)
+        var planningPlace = currentPosition().currentCoordinates
+        goal()
+        var route: Route? = null
+        val contacts = mutableListOf<Point>()
+        var plansHere = 0
+        loop.run { elapsed ->
+            if (finish()) return@run false
+
+            val seconds = elapsed.toDouble(DurationUnit.SECONDS)
+            var motion = route?.takeIf { it.goal == goal() && isClear(it) }?.let { steer(it, seconds) }
+            if (motion == null) {
+                val here = currentPosition().currentCoordinates
+                if (here.getDistance(planningPlace) > SAME_PLACE) {
+                    planningPlace = here
+                    plansHere = 0
                 }
-                if (!isMovePossibleUseCase.execute(point)) break
-                moveUseCase.execute(Movements.MoveForward)
-                delay(STEP_DELAY_MS)
+                if (++plansHere > MAX_PLANS) throw RobotStuckException()
+                val planned = plan()
+                route = planned
+                motion = steer(planned, seconds) ?: throw RobotStuckException()
             }
-            // Always suspend before replanning, so that the loop can be cancelled.
-            delay(STEP_DELAY_MS)
+            moveUseCase.execute(motion, elapsed).contact?.let { contact ->
+                contacts.add(contact)
+                if (contacts.count { it.getDistance(contact) < SAME_PLACE } >= MAX_CONTACTS) throw RobotStuckException()
+                route = null
+            }
+            true
         }
     }
 
-    private suspend fun rotateUntil(target: Float) {
-        while (true) {
-            val position = currentPosition()
-            val heading = position.currentTiltAngle.getAngleOnXPlane.toFloat()
-            // Shortest signed turn, in -180..180
-            val turn = ((target - heading) % 360 + 540) % 360 - 180
-            if (abs(turn) < ANGLE_TOLERANCE) return
-            currentPositionRepository.setCurrentPosition(
-                position.rotateOnXPlane(turn.coerceIn(-ROTATION_STEP, ROTATION_STEP))
-            )
-            delay(STEP_DELAY_MS)
-        }
+    private suspend fun finish(): Boolean {
+        val position = currentPosition()
+        val goal = goal()
+        if (position.currentCoordinates.getDistance(goal) > GOAL_TOLERANCE) return false
+        if (!isMovePossibleUseCase.execute(goal)) return false
+        currentPositionRepository.setCurrentPosition(position.movedTo(goal))
+        return true
     }
 
-    private fun currentPosition() =
+    private suspend fun plan(): Route {
+        val goal = goal()
+        val points = getPathUseCase.execute(currentPosition(), goal)
+        if (points.isEmpty()) throw PathNotExistException()
+        return Route(goal, points)
+    }
+
+    private fun steer(route: Route, seconds: Double): Motion? {
+        val position = currentPosition()
+        val here = position.currentCoordinates
+        val points = route.points
+        // Goes to the furthest point that it can reach directly, so it does not have to touch the others.
+        val visible = (points.lastIndex downTo 1).firstOrNull { pathRepository.isWayClear(here, points[it]) }
+        val isPassed = points.size > 1 && here.getDistance(points.first()) < PASS_DISTANCE
+        route.points = points.drop(visible ?: if (isPassed) 1 else 0)
+
+        val target = route.points.first()
+        val nextTurn = route.points.getOrNull(1)?.let { here.headingTo(target).turnTo(target.headingTo(it)) }
+        return steering.steer(position, target, nextTurn, seconds)
+    }
+
+    /** Whether nothing new has been seen on the ways that were clear before. */
+    private fun isClear(route: Route) = route.points.zipWithNext().all { (from, to) ->
+        steering.isClear(from, to) || !steering.isClear(from, from)
+    }
+
+    private fun currentPosition(): Position =
         currentPositionRepository.getCurrentPosition().value ?: throw CurrentPositionNotDefinedException()
+
+    private fun goal() = goalPointRepository.getGoalPoint().value ?: throw GoalPointNotDefinedException()
 }

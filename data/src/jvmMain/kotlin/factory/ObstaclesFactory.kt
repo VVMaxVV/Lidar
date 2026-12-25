@@ -1,143 +1,34 @@
 package factory
 
-import exception.LocationNotInstalledException
 import model.Chunk
-import model.ChunkHashMap
 import model.Line
-import model.Obstacle
+import model.Location
 import model.Point
-import model.sealedClass.LocationSample
+import repository.LocationRepository
 
-internal class ObstaclesFactory {
-    private val listMapObstacle = mutableListOf(ChunkHashMap(), ChunkHashMap(), ChunkHashMap())
-    private val listLocation: MutableList<MutableList<Obstacle>> = mutableListOf(
-        mutableListOf(
-            Obstacle(
-                listOf(
-                    Line(
-                        Point(-10, -10),
-                        Point(-10, 20)
-                    ),
-                    Line(
-                        Point(-10, 20),
-                        Point(10, 20)
-                    ),
-                    Line(
-                        Point(10, 20),
-                        Point(10, -10)
-                    ),
-                    Line(
-                        Point(10, -10),
-                        Point(-10, -10)
-                    )
-                )
-            )
-        ),
-        mutableListOf(
-            Obstacle(
-                listOf(
-                    Line(
-                        Point(-10, -10),
-                        Point(-10, 20)
-                    ),
-                    Line(
-                        Point(-10, 20),
-                        Point(10, 20)
-                    ),
-                    Line(
-                        Point(10, 20),
-                        Point(10, -10)
-                    ),
-                    Line(
-                        Point(10, -10),
-                        Point(-10, -10)
-                    ),
-                    Line(
-                        Point(-10, 7),
-                        Point(6, 7)
-                    )
-                )
-            )
-        ),
-        mutableListOf(
-            Obstacle(
-                listOf(
-                    Line(
-                        Point(-10, -10),
-                        Point(-10, 10)
-                    ),
-                    Line(
-                        Point(-10, 15),
-                        Point(-10, 20)
-                    ),
-                    Line(
-                        Point(-20, 20),
-                        Point(10, 20)
-                    ),
-                    Line(
-                        Point(10, 20),
-                        Point(10, -10)
-                    ),
-                    Line(
-                        Point(-10, 7),
-                        Point(6, 7)
-                    ),
-                    Line(
-                        Point(-20, -10),
-                        Point(10, -10)
-                    ),
-                    Line(
-                        Point(-20, -10),
-                        Point(-20, 20)
-                    )
-                )
-            )
-        )
-    )
-
-    private var currentLocation: LocationSample? = null
+/** The walls of the current location, indexed by the chunks they go through. */
+internal class ObstaclesFactory(locationRepository: LocationRepository) {
+    private var wallsByChunk = emptyMap<Chunk, List<Line>>()
 
     init {
-        listLocation.mapIndexed { index, listObstacles ->
-            listObstacles.map { obstacle ->
-                obstacle.listOfLines.map { line ->
-                    line.getListChunksForLine().map { chunk ->
-                        listMapObstacle[index][chunk]?.add(line)
-                    }
-                }
-            }
-        }
-        changeLocation(LocationSample.FirstSample)
+        changeLocation(locationRepository.getLocations().first())
     }
-
-    fun getAll(): List<Obstacle> = listLocation[0]
 
     fun get(topLeftPoint: Point, bottomRightPoint: Point): List<Line> {
-        currentLocation?.let { location ->
-            val listLines = mutableSetOf<Line>()
-            for (
-            y in minOf(topLeftPoint.getChunk().y, bottomRightPoint.getChunk().y)..maxOf(
-                topLeftPoint.getChunk().y,
-                bottomRightPoint.getChunk().y
-            )
-            ) {
-                for (
-                x in minOf(topLeftPoint.getChunk().x, bottomRightPoint.getChunk().x)..maxOf(
-                    topLeftPoint.getChunk().x,
-                    bottomRightPoint.getChunk().x
-                )
-                ) {
-                    listMapObstacle[location.getIndex()][Chunk(x, y)]?.let {
-                        listLines.addAll(it)
-                    }
-                }
+        val first = topLeftPoint.getChunk()
+        val second = bottomRightPoint.getChunk()
+        val lines = mutableSetOf<Line>()
+        for (y in minOf(first.y, second.y)..maxOf(first.y, second.y)) {
+            for (x in minOf(first.x, second.x)..maxOf(first.x, second.x)) {
+                wallsByChunk[Chunk(x, y)]?.let(lines::addAll)
             }
-            return listLines.toList()
         }
-        throw LocationNotInstalledException()
+        return lines.toList()
     }
 
-    fun changeLocation(sample: LocationSample) {
-        currentLocation = sample
+    fun changeLocation(location: Location) {
+        wallsByChunk = location.walls
+            .flatMap { wall -> wall.getListChunksForLine().map { chunk -> chunk to wall } }
+            .groupBy({ it.first }, { it.second })
     }
 }

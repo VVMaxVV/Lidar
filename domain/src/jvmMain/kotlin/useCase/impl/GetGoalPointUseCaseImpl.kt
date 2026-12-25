@@ -1,6 +1,6 @@
 package useCase.impl
-import kotlinx.coroutines.flow.StateFlow
 
+import kotlinx.coroutines.flow.StateFlow
 import model.Point
 import repository.GoalPointRepository
 import useCase.GetGoalPointUseCase

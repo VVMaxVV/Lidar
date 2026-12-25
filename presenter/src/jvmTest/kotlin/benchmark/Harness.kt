@@ -10,10 +10,10 @@ import di.domainModule
 import di.presenterModule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.debug.DebugProbes
+import model.LidarConfiguration
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.koinApplication
@@ -22,13 +22,14 @@ import repository.CurrentPositionRepository
 import repository.LidarDataRepository
 import repository.ObstaclesRepository
 import repository.PathRepository
-import repository.UiRepository
 import ui.MainWindow
+import useCase.GetUiRaysUseCase
+import useCase.ScanUseCase
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.AtomicLong
 
-/** Calls that reach the repositories. The same counters work before and after the rewrite. */
+/** Calls of the expensive operations. The same counters work before and after the rewrite. */
 object Calls {
     val scans = AtomicLong()
     val wallQueries = AtomicLong()
@@ -38,13 +39,10 @@ object Calls {
     fun total() = scans.get() + wallQueries.get() + uiRayBuilds.get() + pathSearches.get() + frames
 }
 
-private class CountingLidar(
-    lidar: LidarDataRepository,
-    private val position: CurrentPositionRepository
-) : LidarDataRepository by lidar, CurrentPositionRepository by position {
-    override suspend fun setCurrentPosition(position: Position) {
+private class CountingScan(private val scan: ScanUseCase) : ScanUseCase {
+    override suspend fun execute() {
         Calls.scans.incrementAndGet()
-        this.position.setCurrentPosition(position)
+        scan.execute()
     }
 }
 
@@ -53,17 +51,17 @@ private class CountingWalls(private val walls: ObstaclesRepository) : ObstaclesR
         walls.getLinesWithinPoints(firstPoint, secondPoint).also { Calls.wallQueries.incrementAndGet() }
 }
 
-private class CountingUi(private val ui: UiRepository) : UiRepository by ui {
-    override fun getLidarUiRays(rayTracingConfiguration: RayTracingConfiguration): List<Ray> {
+private class CountingUiRays(private val uiRays: GetUiRaysUseCase) : GetUiRaysUseCase {
+    override fun execute(configuration: LidarConfiguration): List<Ray> {
         Calls.uiRayBuilds.incrementAndGet()
-        return ui.getLidarUiRays(rayTracingConfiguration)
+        return uiRays.execute(configuration)
     }
 }
 
 private class CountingPath(private val path: PathRepository) : PathRepository by path {
-    override suspend fun getPath(start: Point, goal: Point): List<Point> {
+    override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         Calls.pathSearches.incrementAndGet()
-        return path.getPath(start, goal)
+        return path.getPath(start, goal, isReachable)
     }
 }
 
@@ -78,22 +76,23 @@ class App : AutoCloseable {
             @OptIn(ExperimentalCoroutinesApi::class)
             DebugProbes.install()
         }
-        val data = koinApplication { modules(dataModule) }.koin
-        val lidar = CountingLidar(data.get(), data.get())
+        val data = koinApplication { modules(dataModule(), domainModule()) }.koin
         startKoin {
             allowOverride(true)
             modules(
-                dataModule,
-                domainModule,
-                presenterModule,
+                dataModule(),
+                domainModule(),
+                presenterModule(),
                 module {
-                    single<LidarDataRepository> { lidar }
-                    single<CurrentPositionRepository> { lidar }
+                    // The wall query inside a scan is not counted, as in the older results
+                    single<ScanUseCase> { CountingScan(data.get()) }
+                    single<LidarDataRepository> { data.get<LidarDataRepository>() }
+                    single<CurrentPositionRepository> { data.get<CurrentPositionRepository>() }
                     single<ObstaclesRepository> { CountingWalls(data.get()) }
-                    single<UiRepository> { CountingUi(data.get()) }
+                    single<GetUiRaysUseCase> { CountingUiRays(data.get()) }
                     single<PathRepository> { CountingPath(data.get()) }
                     single<repository.GoalPointRepository> { data.get<repository.GoalPointRepository>() }
-                }
+                },
             )
         }
         scene = ImageComposeScene(1920, 700, Density(1f)) {
@@ -148,7 +147,10 @@ fun allocatedBytes() = threads.totalThreadAllocatedBytes
 fun cpuNanos() = os.processCpuTime
 
 fun usedHeapAfterGc(): Long {
-    repeat(3) { System.gc(); Thread.sleep(50) }
+    repeat(3) {
+        System.gc()
+        Thread.sleep(50)
+    }
     return Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 }
 

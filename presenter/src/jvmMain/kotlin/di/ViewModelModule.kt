@@ -1,15 +1,13 @@
 package di
 
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import ui.MainWindow
+import viewModel.Controls
 import viewModel.SimulatorViewModel
 
-internal val viewModelModule = module {
-    single { MainWindow() }
-    single {
-        SimulatorViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(),
-            get(), get(), get(), get(), get(), get(), get()
-        )
-    }
+internal fun viewModelModule() = module {
+    singleOf(::Controls)
+    singleOf(::SimulatorViewModel)
+    singleOf(::MainWindow)
 }

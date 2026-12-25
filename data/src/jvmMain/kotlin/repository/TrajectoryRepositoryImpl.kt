@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import model.Point
 
-private const val MAX_TRAJECTORY_SIZE = 255
+/** With two points per unit it is a trail of about 255 units. */
+private const val MAX_TRAJECTORY_SIZE = 512
 
 internal class TrajectoryRepositoryImpl : TrajectoryRepository {
     private val trajectory = MutableStateFlow<List<Point>>(emptyList())
