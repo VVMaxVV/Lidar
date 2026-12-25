@@ -20,6 +20,22 @@ internal class PathRepositoryImplTest {
     }
 
     @Test
+    fun `GIVEN points far from the origin THEN the path is found around the wall`() = runBlocking {
+        repository.addObstacle((-5..5).map { Point(500, it) })
+
+        val path = repository.getPath(Point(490, 0), Point(510, 0))
+
+        // 20 steps across and 6 around each way
+        assertEquals(33, path.size)
+        assertEquals(Point(510.0, 0.0), path.last())
+    }
+
+    @Test
+    fun `GIVEN goal too far to search THEN there is no path`() = runBlocking {
+        assertTrue(repository.getPath(Point(0, 0), Point(2_000_000_000, 2_000_000_000)).isEmpty())
+    }
+
+    @Test
     fun `GIVEN coordinate just below a whole number THEN it belongs to the nearest cell`() = runBlocking {
         val path = repository.getPath(Point(-4e-8, 0.0), Point(2, 0))
 

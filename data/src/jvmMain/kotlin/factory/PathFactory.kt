@@ -12,6 +12,11 @@ private const val FIELD_MASK = (1L shl FIELD_BITS) - 1
 
 /** A* over a grid with four-way movement. Cells are addressed as x * height + y. */
 internal class PathFactory {
+    companion object {
+        /** The largest grid whose cells fit into a queue entry. */
+        const val MAX_CELLS = FIELD_MASK
+    }
+
     /** Points from [start] to [goal] inclusive, or an empty list if the goal cannot be reached. */
     fun get(start: Point, goal: Point, space: GridSpace): List<Point> {
         val startX = start.x.toInt()
@@ -21,7 +26,7 @@ internal class PathFactory {
         if (!space.contains(startX, startY) || !space.isFree(goalX, goalY)) return emptyList()
 
         val height = space.height
-        require(space.width * height <= FIELD_MASK) { "Grid is too large to pack a cell into a queue entry" }
+        require(space.width.toLong() * height <= MAX_CELLS) { "Grid is too large to pack a cell into a queue entry" }
         val startCell = startX * height + startY
         val goalCell = goalX * height + goalY
         val cost = IntArray(space.width * height) { NOT_VISITED }

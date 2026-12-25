@@ -1,55 +1,57 @@
 package repository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.StateFlow
 
 import factory.PathFactory
-import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import model.GridSpace
 import model.Point
+import kotlin.math.roundToInt
 
-private const val ARRAY_SIZE = 100
+private data class Cell(val x: Int, val y: Int)
 
 internal class PathRepositoryImpl(
     private val pathFactory: PathFactory
 ) : PathRepository, GoalPointRepository {
-    private var patencyArray = Array(ARRAY_SIZE) { BooleanArray(ARRAY_SIZE) { true } }
+    /** Cells where an obstacle has been seen. The map itself has no fixed size. */
+    private val obstacles = mutableSetOf<Cell>()
 
     private val goalPoint = MutableStateFlow<Point?>(null)
 
     override suspend fun getPath(start: Point, goal: Point): List<Point> {
-        // The search works on a copy, because new obstacles can arrive while it runs.
-        val space = GridSpace(Array(ARRAY_SIZE) { patencyArray[it].copyOf() })
+        val from = toCell(start)
+        val to = toCell(goal)
+
+        // The search area holds everything known plus a free border, which is enough to go around.
+        val cells = obstacles + from + to
+        val minX = cells.minOf { it.x } - 1
+        val minY = cells.minOf { it.y } - 1
+        val width = cells.maxOf { it.x }.toLong() - minX + 2
+        val height = cells.maxOf { it.y }.toLong() - minY + 2
+        if (width > PathFactory.MAX_CELLS || height > PathFactory.MAX_CELLS || width * height > PathFactory.MAX_CELLS) {
+            return emptyList()
+        }
+
+        // The grid is a copy, because new obstacles can arrive while the search runs.
+        val grid = Array(width.toInt()) { BooleanArray(height.toInt()) { true } }
+        obstacles.forEach { grid[it.x - minX][it.y - minY] = false }
+
         return withContext(Dispatchers.Default) {
             pathFactory.get(
-                start = toCell(start),
-                goal = toCell(goal),
-                space = space
-            ).map {
-                Point(it.x.toDouble() - ARRAY_SIZE / 2 + 1, it.y.toDouble() - ARRAY_SIZE / 2 + 1)
-            }
+                start = Point(from.x - minX, from.y - minY),
+                goal = Point(to.x - minX, to.y - minY),
+                space = GridSpace(grid)
+            ).map { Point((it.x.toInt() + minX).toDouble(), (it.y.toInt() + minY).toDouble()) }
         }
     }
 
-    /** The nearest grid cell. Obstacles and the search must round the same way. */
-    private fun toCell(point: Point) = Point(
-        point.x.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1,
-        point.y.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1
-    )
-
     override suspend fun addObstacle(list: List<Point>) {
-        val tempList = list.toList()
-        tempList.forEach {
-            val cell = toCell(it)
-            val x = cell.x.toInt()
-            val y = cell.y.toInt()
-            if (x in 0 until ARRAY_SIZE && y in 0 until ARRAY_SIZE) patencyArray[x][y] = false
-        }
+        list.forEach { obstacles.add(toCell(it)) }
     }
 
     override suspend fun clearMemorySpace() {
-        patencyArray = Array(ARRAY_SIZE) { BooleanArray(ARRAY_SIZE) { true } }
+        obstacles.clear()
     }
 
     override fun setGoalPoint(goal: Point) {
@@ -57,4 +59,7 @@ internal class PathRepositoryImpl(
     }
 
     override fun getGoalPoint(): StateFlow<Point?> = goalPoint
+
+    /** The nearest grid cell. Obstacles and the search must round the same way. */
+    private fun toCell(point: Point) = Cell(point.x.toFloat().roundToInt(), point.y.toFloat().roundToInt())
 }
