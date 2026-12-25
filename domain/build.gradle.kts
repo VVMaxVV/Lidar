@@ -1,6 +1,7 @@
 plugins {
     kotlin("multiplatform")
     id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 group = "com.lidar"
@@ -12,6 +13,7 @@ repositories {
 }
 
 kotlin {
+    jvmToolchain(21)
     jvm()
     sourceSets {
         val jvmMain by getting {
