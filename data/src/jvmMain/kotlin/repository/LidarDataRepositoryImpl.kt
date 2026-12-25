@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import mapper.OffsetMapper
 import mapper.PointMapper
-import model.AABBBox
 import model.Line
 import model.Point
 import model.Position
@@ -56,40 +55,32 @@ internal class LidarDataRepositoryImpl(
         val interceptions = mutableListOf<Point>()
         val distanceToIntersection = mutableListOf<DistanceToCollision>()
         rayTracingConfiguration?.let { configuration ->
-            val aabbBox: AABBBox?
-            raysFactory.get(
-                RayTracingConfiguration(3, configuration.horizontalFov, configuration.maxLength),
+            // numbersOfRay counts the sector borders; one ray is measured through each sector centre.
+            val sectors = configuration.numbersOfRay - 1
+            val rays = raysFactory.get(
+                RayTracingConfiguration(
+                    sectors,
+                    configuration.horizontalFov - configuration.horizontalFov / sectors,
+                    configuration.maxLength
+                ),
                 position
-            ).also { rayList ->
-                aabbBox =
-                    pointMapper.getAABBBox(
-                        mutableSetOf(offsetMapper.toPoint(rayList[0].start)).also { pointSet ->
-                            rayList.forEach {
-                                pointSet.add(offsetMapper.toPoint(it.end))
-                            }
-                        }.toList()
-                    )
-            }
-            aabbBox?.let { box ->
-                val obstacleList = obstacleRepository.getLinesWithinPoints(box.firstPoint, box.secondPoint)
-                // numbersOfRay counts the sector borders; one ray is measured through each sector centre.
-                val sectors = configuration.numbersOfRay - 1
-                raysFactory.get(
-                    RayTracingConfiguration(
-                        sectors,
-                        configuration.horizontalFov - configuration.horizontalFov / sectors,
-                        configuration.maxLength
-                    ),
-                    position
-                ).also { rayListFlow.value = it }.forEach { ray ->
-                    val point = getNearestInterceptionPoint(getDistanceToAllIntersectionForRay(ray, obstacleList))
-                    point?.let(interceptions::add)
-                    // One entry per ray, misses too: the index of an entry is the number of its sector.
-                    distanceToIntersection.add(
-                        point?.let { toNearestObstacle(position.currentCoordinates.getDistance(it)) }
-                            ?: DistanceToCollision.OutOfBound
-                    )
-                }
+            )
+            rayListFlow.value = rays
+            // The box holds every ray in full, so no wall that a ray can reach is left out.
+            val box = pointMapper.getAABBBox(
+                rays.map { offsetMapper.toPoint(it.end) } + position.currentCoordinates
+            )
+            val obstacleList = box
+                ?.let { obstacleRepository.getLinesWithinPoints(it.firstPoint, it.secondPoint) }
+                .orEmpty()
+            rays.forEach { ray ->
+                val point = getNearestInterceptionPoint(getDistanceToAllIntersectionForRay(ray, obstacleList))
+                point?.let(interceptions::add)
+                // One entry per ray, misses too: the index of an entry is the number of its sector.
+                distanceToIntersection.add(
+                    point?.let { toNearestObstacle(position.currentCoordinates.getDistance(it)) }
+                        ?: DistanceToCollision.OutOfBound
+                )
             }
         }
         listPointInterception = interceptions
