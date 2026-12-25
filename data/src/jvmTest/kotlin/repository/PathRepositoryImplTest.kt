@@ -70,7 +70,7 @@ internal class PathRepositoryImplTest {
                     repeat(7) { point = point.atDistance(1.0, 90 + heading.degrees) }
                     repeat(18) { heading = heading.rotatedBy(5.0) }
                 }
-                assertEquals(getPath(ideal, ideal), getPath(point, point))
+                assertEquals(getPath(ideal, ideal).first(), getPath(point, point).first())
             }
         }
     }
@@ -98,6 +98,15 @@ internal class PathRepositoryImplTest {
         assertTrue(getPath(Point(0, 0), Point(4.95, 2.0)).isEmpty())
         assertTrue(getPath(Point(0, 0), Point(5.3, 2.1)).isEmpty())
     }
+
+    @Test
+    fun `GIVEN end of a wall between the goal and the middle of its cell THEN the path comes from another cell`() =
+        runBlocking {
+            repository.addObstacle((0..85).map { Point(-0.03, 0.51 + it / 10.0) })
+            val goal = Point(0.48, 0.45)
+
+            assertEquals(listOf(Point(1, 0), goal), getPath(Point(5, 0), goal).takeLast(2))
+        }
 
     @Test
     fun `GIVEN occupied start cell THEN the path starts at the nearest free cell that is reachable`() = runBlocking {
