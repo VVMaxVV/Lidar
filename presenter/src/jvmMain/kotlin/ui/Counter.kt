@@ -42,6 +42,7 @@ private val borderColor = Color.Black
 internal fun Counter(
     startValue: Number = 0,
     modifier: Modifier = Modifier,
+    fieldModifier: Modifier = Modifier,
     minValue: Number = 0,
     maxValue: Number = Int.MAX_VALUE,
     step: Number = 1,
@@ -82,7 +83,7 @@ internal fun Counter(
 
         TextField(
             value = count,
-            modifier = Modifier
+            modifier = fieldModifier
                 .onFocusChanged { if (!it.isFocused) showValue() }
                 .border(TEXT_FIELD_BORDER_WIDTH.dp, borderColor)
                 .padding(vertical = TEXT_FIELD_VERTICAL_PADDING.dp)

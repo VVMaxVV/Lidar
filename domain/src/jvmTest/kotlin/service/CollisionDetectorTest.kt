@@ -82,6 +82,11 @@ internal class CollisionDetectorTest {
     }
 
     @Test
+    fun `GIVEN robot on a wall WHEN it does not go anywhere THEN the wall does not stop it`() {
+        assertEquals(Stop(Point(0, 0), contact = null), follow(Point(0, 0), Point(0, 0)))
+    }
+
+    @Test
     fun `GIVEN steps of any size towards a wall THEN the robot stops at its radius`() {
         for (step in listOf(0.001, 0.03, 0.7)) {
             var point = Point(3, 0)

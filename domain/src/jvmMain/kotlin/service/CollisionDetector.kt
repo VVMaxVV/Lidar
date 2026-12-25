@@ -24,6 +24,8 @@ internal class CollisionDetector(private val obstaclesRepository: ObstaclesRepos
 
     /** Goes straight from [start] to [end], but not further than the first wall. */
     fun follow(start: Point, end: Point): Stop {
+        // A robot that only turns touches nothing new, even if it stands on a wall
+        if (start == end) return Stop(end, contact = null)
         val walls = getWallsOnWay(start, end)
         if (walls.isEmpty()) return Stop(end, contact = null)
 

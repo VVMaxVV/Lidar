@@ -11,7 +11,7 @@ private val MIN_HOLD = 50.milliseconds
 
 /** The controls that are held down now. */
 internal class Controls(private val timeSource: TimeSource) {
-    private class Hold(val since: TimeMark, var isReleased: Boolean = false)
+    private class Hold(val since: TimeMark, var isReleased: Boolean = false, var isUsed: Boolean = false)
 
     private val holds = mutableMapOf<Movements, Hold>()
 
@@ -27,8 +27,10 @@ internal class Controls(private val timeSource: TimeSource) {
 
     /** Everything held together, opposite controls cancel each other; null if nothing is held. */
     fun getMotion(): Motion? {
-        holds.values.removeAll { it.isReleased && it.since.elapsedNow() >= MIN_HOLD }
+        // A tap that is already over is still used once: the robot may have been late to look at it.
+        holds.values.removeAll { it.isReleased && it.isUsed && it.since.elapsedNow() >= MIN_HOLD }
         if (holds.isEmpty()) return null
+        holds.values.forEach { it.isUsed = true }
         return Motion(
             forward = getShare(Movements.MoveForward, Movements.MoveBackward),
             left = getShare(Movements.MoveLeft, Movements.MoveRight),

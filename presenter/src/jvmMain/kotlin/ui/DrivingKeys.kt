@@ -25,12 +25,9 @@ internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
         if (!isEnabled) releaseAll()
     }
 
-    /** Go to the parts of the window with text fields: typing there never moves the robot. */
-    val goalFields = typingIn("goal")
-    val parameterFields = typingIn("parameters")
-
-    private fun typingIn(part: String) = Modifier.onFocusChanged {
-        if (it.hasFocus) typing.add(part) else typing.remove(part)
+    /** Goes to the text field with this name, or to a group of them: typing there never moves the robot. */
+    fun typingIn(field: String) = Modifier.onFocusChanged {
+        if (it.hasFocus) typing.add(field) else typing.remove(field)
         if (!isEnabled) releaseAll()
     }
 

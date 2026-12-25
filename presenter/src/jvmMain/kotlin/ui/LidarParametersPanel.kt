@@ -42,8 +42,9 @@ private const val MEASURED_LENGTH_COUNTER_STEP_VALUE = 1
 
 private const val COUNTER_DESCRIPTION_MAX_LINE = 2
 
+/** @param fieldModifier gives the modifier of the text field with this name */
 @Composable
-internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
+internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: (String) -> Modifier = { Modifier }) {
     var numberOfSectors by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_SECTORS) }
     var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
     var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
@@ -60,6 +61,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
                 maxValue = NUM_SECTORS_COUNTER_MAX_VALUE,
                 step = NUM_SECTORS_COUNTER_STEP_VALUE,
                 modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+                fieldModifier = fieldModifier("sectors"),
             ) {
                 numberOfSectors = it
             }
@@ -75,6 +77,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
                 maxValue = HORIZONTAL_FOV_COUNTER_MAX_VALUE,
                 step = HORIZONTAL_FOV_COUNTER_STEP_VALUE,
                 modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+                fieldModifier = fieldModifier("fov"),
             ) {
                 fovCounter = it
             }
@@ -91,6 +94,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
                 step = APPARENT_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+                fieldModifier = fieldModifier("visible range"),
             ) {
                 visibleRayLength = it
             }
@@ -107,6 +111,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
                 step = MEASURED_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
+                fieldModifier = fieldModifier("measured range"),
             ) {
                 measuredRayLength = it
             }

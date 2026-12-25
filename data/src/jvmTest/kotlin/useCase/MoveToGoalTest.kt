@@ -70,6 +70,15 @@ internal class MoveToGoalTest {
     }
 
     @Test
+    fun `GIVEN robot on a wall THEN it turns there and leaves`() = simulator.run {
+        simulator.start(SECOND, Point(0, 7))
+
+        simulator.drive(Point(0, 0))
+
+        assertEquals(Point(0, 0), simulator.point)
+    }
+
+    @Test
     fun `GIVEN goal on a wall THEN there is no path`() {
         assertThrows(PathNotExistException::class.java) {
             simulator.run {

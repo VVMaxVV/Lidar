@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.testTimeSource
 import model.Line
 import model.Point
 import model.Position
+import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -109,6 +110,29 @@ internal class MoveToGoalUseCaseTest {
 
         assertEquals(5, searches)
         assertTrue(positions.state.value!!.currentCoordinates.y < 5)
+    }
+
+    @Test
+    fun `GIVEN paths that never let the robot go THEN it gives up`() {
+        val goal = Point(0, 10)
+        // Too narrow to turn while driving, and no path stays clear
+        val map = object : PathRepository by EmptyMap() {
+            override fun isWayClear(from: Point, to: Point) = false
+            override fun getClearance(from: Point, to: Point) =
+                if (from == to) Double.POSITIVE_INFINITY else Robot.RADIUS
+        }
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+
+        assertThrows(RobotStuckException::class.java) {
+            runTest {
+                // Once to the left and once to the right
+                moveToGoal(positions, goal, map = map) { listOf(Point(if (searches % 2 == 0) 5 else -5, 0), goal) }
+                    .execute()
+            }
+        }
+
+        assertEquals(100, searches)
+        assertEquals(Point(0, 0), positions.state.value!!.currentCoordinates)
     }
 
     @Test

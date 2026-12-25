@@ -73,7 +73,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                             state.detections,
                             takeFocus.heightIn(max = lidarHeight).testTag("lidar"),
                         )
-                        NavigationPanel(state, viewModel, keys.goalFields)
+                        NavigationPanel(state, viewModel, keys.typingIn("goal"))
                     }
                     Column(
                         Modifier.weight(0.75f).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -83,12 +83,12 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                         MapPanel(state.isTrajectoryVisible, viewModel)
                     }
                     Box(
-                        keys.parameterFields
+                        Modifier
                             .width(parametersWidth)
                             .verticalScroll(rememberScrollState())
                             .testTag("parameters"),
                     ) {
-                        LidarParametersPanel(viewModel)
+                        LidarParametersPanel(viewModel, keys::typingIn)
                     }
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
