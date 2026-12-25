@@ -7,4 +7,6 @@ interface GoalPointRepository {
     fun setGoalPoint(goal: Point)
 
     fun getGoalPoint(): StateFlow<Point?>
+
+    fun clearGoalPoint()
 }

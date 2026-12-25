@@ -165,7 +165,6 @@ internal class SimulatorViewModel(
         scope.launch {
             stopMoving()
             setSampleLocationUseCase.execute(location)
-            setCurrentPositionUseCase.execute(location.start)
             settings.update { it.copy(location = it.location + 1) }
         }
     }

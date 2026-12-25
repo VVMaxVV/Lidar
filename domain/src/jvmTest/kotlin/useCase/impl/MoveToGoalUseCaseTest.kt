@@ -51,6 +51,7 @@ internal class MoveToGoalUseCaseTest {
                 state.value = goal
             }
             override fun getGoalPoint() = state
+            override fun clearGoalPoint() = Unit
         }
         // Like the real search, it starts from the nearest cell: first along y, then along x
         val path = object : GetPathUseCase {
@@ -101,6 +102,7 @@ internal class MoveToGoalUseCaseTest {
                 state.value = goal
             }
             override fun getGoalPoint() = state
+            override fun clearGoalPoint() = Unit
         }
         val path = object : GetPathUseCase {
             override suspend fun execute(start: Point, goal: Point) = listOf(start, Point(-1, 0), Point(-2, 0))
