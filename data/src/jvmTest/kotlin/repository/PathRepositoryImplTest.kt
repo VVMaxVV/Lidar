@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 internal class PathRepositoryImplTest {
     private val repository = PathRepositoryImpl(PathFactory())
@@ -107,6 +108,16 @@ internal class PathRepositoryImplTest {
 
             assertEquals(listOf(Point(1, 0), goal), getPath(Point(5, 0), goal).takeLast(2))
         }
+
+    @Test
+    fun `GIVEN passage of two units THEN it is passable wherever its walls are`() = runBlocking {
+        for (left in listOf(0.0, 0.25, 0.5, 0.75)) {
+            repository.clearMemorySpace()
+            for (x in listOf(left, left + 2)) repository.addObstacle((-20..20).map { Point(x, it / 4.0) })
+            // Around the walls it would be longer than the 21 cells between them
+            assertEquals(21, getPath(Point(left + 1, -10.0), Point((left + 1).roundToInt(), 10)).size)
+        }
+    }
 
     @Test
     fun `GIVEN occupied start cell THEN the path starts at the nearest free cell that is reachable`() = runBlocking {

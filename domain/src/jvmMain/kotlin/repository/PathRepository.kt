@@ -6,6 +6,7 @@ import model.Position
 interface PathRepository {
     /**
      * The fastest path to [goal] over the free cells of the known map, turns included, or an empty list if there is none.
+     * A passage narrower than 2 units can have no free cell, although the robot fits there.
      *
      * It starts at [getStartPoint], where the robot has to go first, and ends exactly at the goal.
      *
