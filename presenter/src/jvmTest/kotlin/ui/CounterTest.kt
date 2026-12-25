@@ -28,7 +28,7 @@ internal class CounterTest {
     @Before
     fun setUp() = rule.setContent {
         Column {
-            Counter(startValue = 32, minValue = 16, maxValue = 160, step = 16) { reported = it }
+            Counter(name = "Value", startValue = 32, minValue = 16, maxValue = 160, step = 16) { reported = it }
             TextField("", {}, Modifier.testTag("other"))
         }
     }
@@ -61,7 +61,7 @@ internal class CounterTest {
     fun `GIVEN text that is not a number WHEN plus is clicked THEN it counts from the last value`() {
         field.performTextClearance()
 
-        rule.onNodeWithContentDescription("Increment").performClick()
+        rule.onNodeWithContentDescription("Increment Value").performClick()
 
         field.assertTextEquals("48")
         assertEquals(48, reported)
