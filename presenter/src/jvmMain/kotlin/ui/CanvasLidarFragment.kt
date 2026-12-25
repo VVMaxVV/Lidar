@@ -26,11 +26,8 @@ import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
@@ -45,6 +42,7 @@ import androidx.constraintlayout.compose.ConstraintLayoutScope
 import androidx.constraintlayout.compose.Dimension
 import model.Position
 import model.sealedClass.Movements
+import util.Viewport
 import util.consts.DefaultValues
 import util.div
 import util.getX
@@ -131,79 +129,43 @@ internal class CanvasLidarFragment(
                 .onClick { requester.requestFocus() }
                 .onFocusEvent { rayCalculationViewModel.fetchPointsInterception() }
                 .onSizeChanged { canvasViewSizeState = it.toSize() }
-                .graphicsLayer {
-                    rotationY = 180f
-                    rotationZ = 180f
-                    canvasViewSizeState?.let { viewSize ->
-                        apparentVisibility.value?.let { apparentVisibility ->
-                            rayConfiguration.value?.horizontalFov?.let { horizontalFov ->
-                                scaleY = viewSize.height.div(apparentVisibility)
-                                translationY =
-                                    -((viewSize.height) / 2 - apparentVisibility.toFloat() / 2).times(scaleY)
-                                scaleX = (viewSize.width / 2).div(getX(apparentVisibility, 90 - horizontalFov / 2))
-                                translationX = (viewSize.width / -2).times(scaleX)
-                            }
-                        }
-                    }
-                }
         ) {
             setupConfigurationViewModels()
             drawHorizontalRulerLines()
             drawVerticalRulerLines()
-            printRays()
-            printIntersectionsPoints()
+            sensorViewport()?.let {
+                clipRect {
+                    printRays(it)
+                    printIntersectionsPoints(it)
+                }
+            }
         }
     }
 
+    private fun DrawScope.sensorViewport(): Viewport? {
+        val depth = apparentVisibility.value?.toFloat() ?: return null
+        val horizontalFov = rayConfiguration.value?.horizontalFov ?: return null
+        if (depth <= 0f) return null
+        return Viewport.sensor(size, halfWidth = getX(depth, 90 - horizontalFov / 2).toFloat(), depth = depth)
+    }
+
     private fun DrawScope.drawHorizontalRulerLines() {
-        apparentVisibility.value?.let { apparentRayLength ->
-            rayConfiguration.value?.horizontalFov?.let { horizontalFov ->
-                val halfSectorWidth = getX(apparentRayLength, 90 - horizontalFov / 2)
-                val lineStartYCoordinate = -CANVAS_VERTICAL_PADDING * 2 * apparentRayLength / size.height
-                val lineEndYCoordinate = -CANVAS_VERTICAL_PADDING * apparentRayLength / size.height
-                drawIntoCanvas {
-                    it.nativeCanvas.apply {
-                        repeat(DefaultValues.NUM_HORIZONTAL_SCALE_LINES) { i ->
-                            val lineXCoordinate =
-                                (-halfSectorWidth).plus((halfSectorWidth * 2 / (DefaultValues.NUM_HORIZONTAL_SCALE_LINES - 1)) * i)
-                            drawIntoCanvas {
-                                drawLine(
-                                    Color.Black,
-                                    Offset(lineXCoordinate, lineStartYCoordinate),
-                                    Offset(lineXCoordinate, lineEndYCoordinate)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        if (apparentVisibility.value == null) return
+        val top = size.height + CANVAS_VERTICAL_PADDING.dp.toPx()
+        val bottom = size.height + CANVAS_VERTICAL_PADDING.dp.toPx() * 2
+        repeat(DefaultValues.NUM_HORIZONTAL_SCALE_LINES) { i ->
+            val x = size.width * i / (DefaultValues.NUM_HORIZONTAL_SCALE_LINES - 1)
+            drawLine(Color.Black, Offset(x, top), Offset(x, bottom))
         }
     }
 
     private fun DrawScope.drawVerticalRulerLines() {
-        apparentVisibility.value?.let { apparentRayLength ->
-            rayConfiguration.value?.horizontalFov?.let { horizontalFov ->
-                val halfSectorWidth = getX(apparentRayLength, 90 - horizontalFov / 2)
-                val lineStartXCoordinate =
-                    (-halfSectorWidth).minus((halfSectorWidth * 2 / size.width) * CANVAS_HORIZONTAL_PADDING * 2)
-                val lineEndXCoordinate =
-                    (-halfSectorWidth).minus((halfSectorWidth * 2 / size.width) * CANVAS_HORIZONTAL_PADDING)
-                drawIntoCanvas {
-                    it.nativeCanvas.apply {
-                        repeat(DefaultValues.NUM_VERTICAL_SCALE_LINES) { i ->
-                            drawIntoCanvas {
-                                val lineYCoordinate =
-                                    apparentRayLength / (DefaultValues.NUM_VERTICAL_SCALE_LINES - 1f) * i
-                                drawLine(
-                                    Color.Black,
-                                    Offset(lineStartXCoordinate, lineYCoordinate),
-                                    Offset(lineEndXCoordinate, lineYCoordinate)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        if (apparentVisibility.value == null) return
+        val start = -CANVAS_HORIZONTAL_PADDING.dp.toPx() * 2
+        val end = -CANVAS_HORIZONTAL_PADDING.dp.toPx()
+        repeat(DefaultValues.NUM_VERTICAL_SCALE_LINES) { i ->
+            val y = size.height * i / (DefaultValues.NUM_VERTICAL_SCALE_LINES - 1)
+            drawLine(Color.Black, Offset(start, y), Offset(end, y))
         }
     }
 
@@ -242,27 +204,25 @@ internal class CanvasLidarFragment(
         return true
     }
 
-    private fun DrawScope.printRays() {
+    private fun DrawScope.printRays(viewport: Viewport) {
         rayCalculationViewModel.getUiRays()
         rayCalculationViewModel.rayList.value.map {
             drawLine(
-                start = it.start,
-                end = it.end,
+                start = viewport.toScreen(it.start),
+                end = viewport.toScreen(it.end),
                 color = DefaultValues.raysColor
             )
         }
     }
 
-    private fun DrawScope.printIntersectionsPoints() {
-        rayCalculationViewModel.pointList.value.let { pointList ->
-            pointList.forEach {
-                drawPoints(
-                    points = listOf(it.first, it.second),
-                    pointMode = PointMode.Polygon,
-                    strokeWidth = DefaultValues.COLLISION_POINTS_SIZE,
-                    color = DefaultValues.collisionPointsColor
-                )
-            }
+    private fun DrawScope.printIntersectionsPoints(viewport: Viewport) {
+        rayCalculationViewModel.pointList.value.forEach {
+            drawLine(
+                start = viewport.toScreen(it.first),
+                end = viewport.toScreen(it.second),
+                strokeWidth = DefaultValues.COLLISION_POINTS_SIZE.dp.toPx(),
+                color = DefaultValues.collisionPointsColor
+            )
         }
     }
 

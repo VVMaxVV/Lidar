@@ -20,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clipToBounds
+import util.Viewport
 import viewModel.MiniMapViewModel
 import viewModel.NavigationViewModel
 import viewModel.RefreshContentCanvasViewModel
+
+private const val WORLD_HALF_EXTENT = 50f
 
 internal class MiniMapFragment(
     private val miniMapViewModel: MiniMapViewModel,
@@ -43,64 +45,57 @@ internal class MiniMapFragment(
             contentAlignment = Alignment.Center
         ) {
             Canvas(
-                Modifier.size(400.dp).background(Color.Black)
+                Modifier.size(400.dp).clipToBounds().background(Color.Black)
                     .focusRequester(requester)
                     .focusable()
                     .onClick { requester.requestFocus() }
-                    .graphicsLayer {
-                        translationX = 800f
-                        translationY = 800f
-                        scaleX = 4f
-                        scaleY = 4f
-                        rotationX = 180f
-                    }
             ) {
-                clipRect(-50f, -50f, 50f, 50f) {
-                    drawObstacles()
-                    drawRays()
-                    drawTrajectory()
-                    drawGoalPoint()
-                    drawCurrentPosition()
-                }
+                val viewport = Viewport.centered(size, WORLD_HALF_EXTENT)
+                drawObstacles(viewport)
+                drawRays(viewport)
+                drawTrajectory(viewport)
+                drawGoalPoint(viewport)
+                drawCurrentPosition(viewport)
             }
         }
     }
 
-    private fun DrawScope.drawObstacles() {
+    private fun DrawScope.drawObstacles(viewport: Viewport) {
         miniMapViewModel.fetchObstacles()
         miniMapViewModel.obstaclesList.value.forEach {
-            drawLine(color = Color.White, it.start, it.end, 1f)
+            drawLine(Color.White, viewport.toScreen(it.start), viewport.toScreen(it.end), 3.dp.toPx())
         }
     }
 
-    private fun DrawScope.drawCurrentPosition() {
+    private fun DrawScope.drawCurrentPosition(viewport: Viewport) {
         navigationViewModel.currentPosition.value?.currentCoordinates?.let {
-            drawPoints(listOf(Offset(it.x.toFloat(), it.y.toFloat())), PointMode.Points, Color.Green, 1f)
+            val center = viewport.toScreen(Offset(it.x.toFloat(), it.y.toFloat()))
+            drawCircle(Color.Green, 3.dp.toPx(), center)
         }
     }
 
-    private fun DrawScope.drawGoalPoint() {
+    private fun DrawScope.drawGoalPoint(viewport: Viewport) {
         navigationViewModel.goalPoint.value?.let {
-            drawPoints(listOf(Offset(it.x.toFloat(), it.y.toFloat())), PointMode.Points, Color.Red, 1f)
+            drawCircle(Color.Red, 3.dp.toPx(), viewport.toScreen(Offset(it.x.toFloat(), it.y.toFloat())))
         }
     }
 
-    private fun DrawScope.drawRays() {
+    private fun DrawScope.drawRays(viewport: Viewport) {
         miniMapViewModel.apply {
             fetchRays()
             rayListState.value.forEach {
-                drawLine(Color.White, it.start, it.end, 0.15f)
+                drawLine(Color.White, viewport.toScreen(it.start), viewport.toScreen(it.end), 0.6.dp.toPx())
             }
         }
         miniMapViewModel.fetchRays()
     }
 
-    private fun DrawScope.drawTrajectory() {
+    private fun DrawScope.drawTrajectory(viewport: Viewport) {
         if (miniMapViewModel.isTrajectoryVisible.value) {
             miniMapViewModel.trajectory.value.map {
-                Offset(it.x.toFloat(), it.y.toFloat())
+                viewport.toScreen(Offset(it.x.toFloat(), it.y.toFloat()))
             }.also {
-                drawPoints(it, PointMode.Polygon, Color.Blue, 1f)
+                drawPoints(it, PointMode.Polygon, Color.Blue, 3.dp.toPx())
             }
         }
     }
