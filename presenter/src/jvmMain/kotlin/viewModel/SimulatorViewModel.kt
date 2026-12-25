@@ -211,7 +211,6 @@ internal class SimulatorViewModel(
                 moveToGoalUseCase.execute()
                 showMessage("Destination reached")
             } catch (e: PathNotExistException) {
-                settings.update { it.copy(movement = Movement.NOT_POSSIBLE) }
                 showMessage("Path to goal not exist")
             } catch (e: GoalPointNotDefinedException) {
                 showMessage("Goal point not defined")
@@ -220,11 +219,7 @@ internal class SimulatorViewModel(
         moveToGoalJob = job
         // However the job ends, unless a newer one has taken its place.
         job.invokeOnCompletion {
-            if (moveToGoalJob === job) {
-                settings.update {
-                    if (it.movement == Movement.MOVING) it.copy(movement = Movement.STOPPED) else it
-                }
-            }
+            if (moveToGoalJob === job) settings.update { it.copy(movement = Movement.STOPPED) }
         }
     }
 

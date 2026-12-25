@@ -4,6 +4,7 @@ import di.dataModule
 import di.domainModule
 import di.presenterModule
 import exception.CurrentPositionNotDefinedException
+import exception.PathNotExistException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -143,5 +144,18 @@ internal class SimulatorViewModelTest {
 
         assertEquals(Movement.MOVING, awaitState(viewModel) { it.goal != null }.movement)
         viewModel.toggleMoveToGoal()
+    }
+
+    @Test
+    fun `GIVEN no path to the goal THEN a message is shown and the button offers to start again`() {
+        val viewModel = withAutopilot { throw PathNotExistException() }
+
+        viewModel.toggleMoveToGoal()
+
+        val state = awaitState(viewModel) {
+            it.message?.text == "Path to goal not exist" && it.movement == Movement.STOPPED
+        }
+        assertEquals("Start move", state.movement.buttonText)
+        assertEquals(listOf("Start move", "Stop move"), Movement.entries.map { it.buttonText })
     }
 }
