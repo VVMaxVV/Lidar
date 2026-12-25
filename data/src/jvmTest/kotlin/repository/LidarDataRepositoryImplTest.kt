@@ -15,6 +15,7 @@ import model.sealedClass.DistanceToCollision
 import model.sealedClass.LocationSample
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.math.atan2
 
 internal class LidarDataRepositoryImplTest {
     // A wall ahead that only the rays with a negative x can reach
@@ -31,6 +32,25 @@ internal class LidarDataRepositoryImplTest {
         OffsetMapper(),
         PathRepositoryImpl(PathFactory())
     )
+
+    private fun measuredAngles(sectors: Int): List<Double> = runBlocking {
+        repository.setupConfiguration(RayTracingConfiguration(sectors + 1, 48, 50))
+        repository.setCurrentPosition(Position(Point(0f, 0f), TiltAngle(0)))
+        repository.getRays().value.map { Math.toDegrees(atan2(it.end.y.toDouble(), it.end.x.toDouble())) - 90 }
+    }
+
+    @Test
+    fun `GIVEN two sectors THEN the rays go through their centres`() {
+        val angles = measuredAngles(sectors = 2)
+
+        assertEquals(-12.0, angles[0], 0.01)
+        assertEquals(12.0, angles[1], 0.01)
+    }
+
+    @Test
+    fun `GIVEN one sector THEN one ray goes straight ahead`() {
+        assertEquals(0.0, measuredAngles(sectors = 1).single(), 0.01)
+    }
 
     @Test
     fun `GIVEN rays that miss WHEN scanning THEN each ray keeps its own place in the list`() = runBlocking {
