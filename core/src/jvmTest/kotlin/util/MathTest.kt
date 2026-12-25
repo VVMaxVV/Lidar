@@ -306,4 +306,36 @@ internal class MathTest {
             assertNotNull(getPointIntersectionOfLines(ray, it))
         }
     }
+
+    @Test
+    fun `GIVEN way along the line of a wall THEN they meet at the nearest common point`() {
+        val wall = Line(Point(-10, 7), Point(6, 7))
+
+        // From both sides, from inside, and only up to the end of the wall
+        assertEquals(Point(6, 7), getPointIntersectionOfLines(Line(Point(7, 7), Point(0, 7)), wall))
+        assertEquals(Point(-10, 7), getPointIntersectionOfLines(Line(Point(-20, 7), Point(20, 7)), wall))
+        assertEquals(Point(0, 7), getPointIntersectionOfLines(Line(Point(0, 7), Point(1, 7)), wall))
+        assertEquals(Point(6, 7), getPointIntersectionOfLines(Line(Point(7, 7), Point(6, 7)), wall))
+    }
+
+    @Test
+    fun `GIVEN way along the line of a wall that does not get to it THEN nothing is crossed`() {
+        val wall = Line(Point(-10, 7), Point(6, 7))
+
+        assertNull(getPointIntersectionOfLines(Line(Point(8, 7), Point(7, 7)), wall))
+        assertNull(getPointIntersectionOfLines(Line(Point(7, 7), Point(8, 7)), wall))
+        assertNull(getPointIntersectionOfLines(Line(Point(7, 7), Point(7, 7)), wall))
+    }
+
+    @Test
+    fun `GIVEN ray turned towards the end of a wall in its line THEN rounding does not hide the wall`() {
+        for (angle in 0 until 360 step 5) {
+            val start = Point(3.3, -1.7)
+            val wall = Line(start.atDistance(2.0, angle.toDouble()), start.atDistance(9.0, angle.toDouble()))
+
+            val hit = getPointIntersectionOfLines(Ray(start, start.atDistance(50.0, angle.toDouble())), wall)
+
+            assertEquals(2.0, start.getDistance(hit!!), 1e-6)
+        }
+    }
 }

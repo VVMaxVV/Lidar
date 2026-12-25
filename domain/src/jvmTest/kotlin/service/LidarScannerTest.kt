@@ -59,6 +59,14 @@ internal class LidarScannerTest {
     }
 
     @Test
+    fun `GIVEN wall seen from its end THEN the end is hit`() {
+        val measurement = scan(1, Line(Point(0, 15), Point(0, 10))).measurements.single()
+
+        assertEquals(0.0, measurement.hit!!.x, 1e-9)
+        assertEquals(10.0, measurement.hit!!.y, 1e-9)
+    }
+
+    @Test
     fun `GIVEN wall out of range THEN nothing is measured`() {
         val measurement = scan(1, Line(Point(-5, 51), Point(5, 51))).measurements.single()
 
