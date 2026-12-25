@@ -2,14 +2,13 @@ package factory
 
 import exception.LocationNotInstalledException
 import model.Chunk
-import model.ChunkHashMap
 import model.Line
 import model.Obstacle
 import model.Point
 import model.sealedClass.LocationSample
 
 internal class ObstaclesFactory {
-    private val listMapObstacle = mutableListOf(ChunkHashMap(), ChunkHashMap(), ChunkHashMap())
+    private val listMapObstacle = List(3) { HashMap<Chunk, MutableList<Line>>() }
     private val listLocation: MutableList<MutableList<Obstacle>> = mutableListOf(
         mutableListOf(
             Obstacle(
@@ -102,7 +101,7 @@ internal class ObstaclesFactory {
             listObstacles.map { obstacle ->
                 obstacle.listOfLines.map { line ->
                     line.getListChunksForLine().map { chunk ->
-                        listMapObstacle[index][chunk]?.add(line)
+                        listMapObstacle[index].getOrPut(chunk) { mutableListOf() }.add(line)
                     }
                 }
             }
