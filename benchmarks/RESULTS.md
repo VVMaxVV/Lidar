@@ -54,3 +54,23 @@ python benchmarks/bench.py run <label>
 ```
 
 See [README.md](README.md). Raw results go to `benchmarks/raw/`.
+
+## Follow-up: A* and fewer recalculations
+
+Medians of 3 runs, same machine and day. **Before** is the state after the rewrite above.
+
+| Metric | Before | After |
+|---|---|---|
+| A* around a wall, ms / KB per call | 20.6 / 765 | 0.29 / 125 |
+| A* unreachable goal, ms / KB per call | 906 / 3774 | 0.78 / 236 |
+| Displayed-ray builds per manual command | 2 | 0 (configuration does not change) |
+| Wall queries per manual command | 2.6 | 1.2 |
+| Autopilot wall queries | 824 | 266 |
+| Autopilot scans / frames | 321 / 322 | 231 / 233 |
+| Autopilot time, s | 33.2 | 24.2 |
+| Autopilot allocated MB / CPU ms | 44 / 3840 | 28 / 3110 |
+| Live coroutines (constant, does not grow) | 70 | 76 |
+
+The autopilot needs fewer steps because the new A* picks a different route among the candidates.
+Manual command latency, lidar scan time and heap size did not change beyond noise.
+
