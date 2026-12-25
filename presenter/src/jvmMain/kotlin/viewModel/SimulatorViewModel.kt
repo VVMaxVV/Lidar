@@ -7,7 +7,6 @@ import exception.RobotStuckException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
@@ -67,7 +66,6 @@ private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detect
 /** A position together with the walls around it. */
 private data class Surroundings(val location: Int, val position: Position?, val walls: List<Line>)
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
