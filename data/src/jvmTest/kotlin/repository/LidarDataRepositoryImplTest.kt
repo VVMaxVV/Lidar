@@ -1,5 +1,6 @@
 package repository
 
+import factory.ObstaclesFactory
 import factory.PathFactory
 import factory.RaysFactory
 import kotlinx.coroutines.runBlocking
@@ -62,5 +63,22 @@ internal class LidarDataRepositoryImplTest {
             it is DistanceToCollision.WithinMeasurement
         }
         assertEquals(listOf(false, false, true, true), hits)
+    }
+
+    @Test
+    fun `GIVEN wide fov and rotated robot THEN a wall near the maximum range is seen`() = runBlocking {
+        // The real first location: its top wall is at y = 20, 29 away from the robot
+        val repository = LidarDataRepositoryImpl(
+            ObstaclesRepositoryImpl(ObstaclesFactory()),
+            RaysFactory(),
+            PointMapper(),
+            OffsetMapper(),
+            PathRepositoryImpl(PathFactory())
+        )
+        repository.setupConfiguration(RayTracingConfiguration(33, 160, 30))
+
+        repository.setCurrentPosition(Position(Point(0f, -9f), TiltAngle(40)))
+
+        assertEquals(6, repository.getPointsInterception().count { it.y.toFloat() > 19.9f })
     }
 }
