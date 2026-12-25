@@ -21,7 +21,7 @@ internal fun MiniMap(state: SimulatorState, modifier: Modifier = Modifier) {
     Canvas(modifier.size(400.dp).clipToBounds().background(Color.Black)) {
         val viewport = Viewport.centered(size, WORLD_HALF_EXTENT)
         state.walls.forEach {
-            drawLine(Color.White, viewport.toScreen(it.start), viewport.toScreen(it.end), 3.dp.toPx())
+            drawLine(Color.White, viewport.toScreen(it.startPoint), viewport.toScreen(it.endPoint), 3.dp.toPx())
         }
         state.worldRays.forEach {
             drawLine(Color.White, viewport.toScreen(it.start), viewport.toScreen(it.end), 0.6.dp.toPx())

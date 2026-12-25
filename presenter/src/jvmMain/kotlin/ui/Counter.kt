@@ -35,7 +35,7 @@ private const val TEXT_FIELD_VERTICAL_PADDING = 4
 private val borderColor = Color.Black
 
 @Composable
-fun Counter(
+internal fun Counter(
     startValue: Number = 0,
     modifier: Modifier = Modifier,
     minValue: Number = 0,
@@ -113,7 +113,7 @@ fun Counter(
     }
 }
 
-sealed class NumberFormat {
+internal sealed class NumberFormat {
     abstract fun format(value: Number): String
     abstract fun toNumber(value: String): Number
 

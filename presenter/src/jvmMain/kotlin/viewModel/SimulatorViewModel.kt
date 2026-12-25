@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
 import model.Line
-import model.LineByOffset
 import model.Point
 import model.Position
 import model.Ray
@@ -64,7 +63,7 @@ private data class Sensor(val view: View, val rays: List<Ray>)
 private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
 
 /** A position together with the walls around it. */
-private data class Surroundings(val location: Int, val position: Position?, val walls: List<LineByOffset>)
+private data class Surroundings(val location: Int, val position: Position?, val walls: List<Line>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SimulatorViewModel(

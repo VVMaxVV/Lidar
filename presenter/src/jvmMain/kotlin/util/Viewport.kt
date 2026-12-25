@@ -11,7 +11,7 @@ import model.Point
  * @param scaleX pixels per world unit along X
  * @param scaleY pixels per world unit along Y
  */
-data class Viewport(val origin: Offset, val scaleX: Float, val scaleY: Float) {
+internal data class Viewport(val origin: Offset, val scaleX: Float, val scaleY: Float) {
     fun toScreen(world: Offset) = Offset(origin.x + world.x * scaleX, origin.y - world.y * scaleY)
 
     fun toScreen(world: Point) = toScreen(Offset(world.x.toFloat(), world.y.toFloat()))

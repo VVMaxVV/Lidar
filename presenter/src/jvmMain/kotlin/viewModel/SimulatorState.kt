@@ -1,7 +1,6 @@
 package viewModel
 
 import model.Line
-import model.LineByOffset
 import model.Point
 import model.Position
 import model.Ray
@@ -13,7 +12,7 @@ internal data class SimulatorState(
     val goal: Point? = null,
     val trajectory: List<Point> = emptyList(),
     /** Walls of the location, world coordinates. */
-    val walls: List<LineByOffset> = emptyList(),
+    val walls: List<Line> = emptyList(),
     /** Measuring rays, world coordinates. */
     val worldRays: List<Ray> = emptyList(),
     /** Displayed rays, sensor coordinates. */

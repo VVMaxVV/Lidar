@@ -9,12 +9,15 @@ kotlin {
             dependencies {
                 implementation(project(":data"))
                 implementation(libs.coroutines.debug)
+                implementation(compose.desktop.uiTestJUnit4)
             }
         }
         val jvmMain by getting {
             dependencies {
                 implementation(project(":core"))
                 implementation(project(":domain"))
+                implementation(compose.desktop.currentOs)
+                implementation(libs.material.icons.extended)
             }
         }
     }

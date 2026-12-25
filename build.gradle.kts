@@ -13,6 +13,7 @@ kotlin {
                 implementation(project(":data"))
                 implementation(project(":domain"))
                 implementation(project(":presenter"))
+                implementation(compose.desktop.currentOs)
             }
         }
     }
