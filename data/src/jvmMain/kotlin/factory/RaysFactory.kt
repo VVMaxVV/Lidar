@@ -17,9 +17,16 @@ internal class RaysFactory {
         currentPosition: Position = Position(Point(), TiltAngle())
     ): List<Ray> {
         val raysList = mutableListOf<Ray>()
+        // A single ray has no neighbours to space it from, so it looks straight ahead.
+        val isSingleRay = rayTracingConfiguration.numbersOfRay == 1
         val startDestinationDegree =
-            rayTracingConfiguration.horizontalFov / 2
-        val degreeDivision = rayTracingConfiguration.horizontalFov / (rayTracingConfiguration.numbersOfRay - 1)
+            if (isSingleRay) 0f else rayTracingConfiguration.horizontalFov / 2
+        val degreeDivision =
+            if (isSingleRay) {
+                0f
+            } else {
+                rayTracingConfiguration.horizontalFov / (rayTracingConfiguration.numbersOfRay - 1)
+            }
         for (rayNumber in 0 until rayTracingConfiguration.numbersOfRay) {
             raysList.add(
                 Ray(

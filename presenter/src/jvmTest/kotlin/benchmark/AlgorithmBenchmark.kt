@@ -36,7 +36,9 @@ class AlgorithmBenchmark {
             measure("aStarAroundWall", warmup = 20, iterations = 100) {
                 check(path.getPath(Point(0, 0), Point(-15, 0)).isNotEmpty())
             }
-            path.addObstacle((-49..50).map { Point(-9, it) })
+            // A closed box around the goal; the two far points keep the searched area 100x100.
+            path.addObstacle((-2..2).flatMap { listOf(Point(it - 15, -2), Point(it - 15, 2), Point(-17, it), Point(-13, it)) })
+            path.addObstacle(listOf(Point(-49, -49), Point(48, 48)))
             measure("aStarUnreachable", warmup = 1, iterations = 5) {
                 check(path.getPath(Point(0, 0), Point(-15, 0)).isEmpty())
             }

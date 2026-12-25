@@ -72,10 +72,12 @@ internal class LidarDataRepositoryImpl(
             }
             aabbBox?.let { box ->
                 val obstacleList = obstacleRepository.getLinesWithinPoints(box.firstPoint, box.secondPoint)
+                // numbersOfRay counts the sector borders; one ray is measured through each sector centre.
+                val sectors = configuration.numbersOfRay - 1
                 raysFactory.get(
                     RayTracingConfiguration(
-                        configuration.numbersOfRay - 1,
-                        configuration.horizontalFov - configuration.horizontalFov / configuration.numbersOfRay,
+                        sectors,
+                        configuration.horizontalFov - configuration.horizontalFov / sectors,
                         configuration.maxLength
                     ),
                     position
