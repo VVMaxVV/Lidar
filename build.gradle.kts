@@ -1,29 +1,11 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    kotlin("multiplatform")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jlleitschuh.gradle.ktlint")
-}
-
-allprojects {
-    apply {
-        plugin("org.jlleitschuh.gradle.ktlint")
-    }
-}
-
-group = "com.example"
-version = "1.0-SNAPSHOT"
-
-repositories {
-    google()
-    mavenCentral()
+    id("lidar.kotlin")
+    id("lidar.compose")
 }
 
 kotlin {
-    jvmToolchain(21)
-    jvm()
     sourceSets {
         val jvmMain by getting {
             dependencies {
@@ -31,10 +13,8 @@ kotlin {
                 implementation(project(":data"))
                 implementation(project(":domain"))
                 implementation(project(":presenter"))
-
             }
         }
-        val jvmTest by getting
     }
 }
 
@@ -44,7 +24,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Lidar"
-            packageVersion = "1.0.0"
+            packageVersion = version.toString()
         }
     }
 }
