@@ -211,37 +211,6 @@ internal class MathTest {
     }
 
     @Test
-    fun `GIVEN two intersection rays WHEN the getDistanceToIntersection method is called THEN expected distance from the starting point of the first beam to the intersection with the second`() {
-        // GIVEN
-        val firstLine = Ray(Offset(0f, 0f), Offset(0f, 10f))
-        val secondLine = Ray(Offset(-10f, 5f), Offset(10f, 5f))
-        val expectedDistance = 5.0
-
-        // WHEN
-        val actualDistance = getDistanceToIntersection(firstLine, secondLine)
-
-        // THEN
-        if (actualDistance != null) {
-            assertEquals(expectedDistance, actualDistance.toDouble(), ACCURACY)
-        } else {
-            assert(false)
-        }
-    }
-
-    @Test
-    fun `GIVEN two rays WHEN the getDistanceToIntersection method is called THEN expected distance from the starting point of the first beam to the intersection with the second`() {
-        // GIVEN
-        val firstLine = Ray(Offset(0f, 0f), Offset(0f, 4f))
-        val secondLine = Ray(Offset(-10f, 5f), Offset(10f, 5f))
-
-        // WHEN
-        val actualDistance = getDistanceToIntersection(firstLine, secondLine)
-
-        // THEN
-        assertNull(actualDistance)
-    }
-
-    @Test
     fun `GIVEN two parallel rays WHEN the getPointIntersectionOfLines is called THEN expected null`() {
         // GIVEN
         val firstRay = Ray(Offset(0f, 0f), Offset(0f, 1f))

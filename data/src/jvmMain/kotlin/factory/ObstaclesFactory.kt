@@ -110,8 +110,6 @@ internal class ObstaclesFactory {
         changeLocation(LocationSample.FirstSample)
     }
 
-    fun getAll(): List<Obstacle> = listLocation[0]
-
     fun get(topLeftPoint: Point, bottomRightPoint: Point): List<Line> {
         currentLocation?.let { location ->
             val listLines = mutableSetOf<Line>()

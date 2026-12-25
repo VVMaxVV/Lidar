@@ -7,7 +7,6 @@ import kotlinx.coroutines.runBlocking
 import mapper.OffsetMapper
 import mapper.PointMapper
 import model.Line
-import model.Obstacle
 import model.Point
 import model.Position
 import model.RayTracingConfiguration
@@ -21,7 +20,6 @@ import kotlin.math.atan2
 internal class LidarDataRepositoryImplTest {
     // A wall ahead that only the rays with a negative x can reach
     private val walls = object : ObstaclesRepository {
-        override fun getAllObstacles() = emptyList<Obstacle>()
         override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) =
             listOf(Line(Point(-30f, 10f), Point(-0.5f, 10f)))
         override fun setLocationSample(locationSample: LocationSample) = Unit

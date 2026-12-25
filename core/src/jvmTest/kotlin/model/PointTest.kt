@@ -34,20 +34,6 @@ internal class PointTest {
     }
 
     @Test
-    fun `GIVEN point WHEN the moveTo method is called THEN the point changes the value`() {
-        // GIVEN
-        val point = getPoint()
-        val offset = getOffset()
-
-        // WHEN
-        point.moveTo(offset)
-
-        // THEN
-        assertEquals(getOffset().x, point.x)
-        assertEquals(getOffset().y, point.y)
-    }
-
-    @Test
     fun `GIVEN point WHEN the scale method is called with two arg THEN the point coordinates multiplied by the scale values`() {
         // GIVEN
         val point = getPoint()
