@@ -6,6 +6,7 @@
 import argparse
 import glob
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -29,8 +30,14 @@ def java_env():
     return env
 
 
+def result_files(label):
+    """Exactly <label>-<run>.txt, so that "astar" does not pick up the files of "astar-2"."""
+    name = re.compile(re.escape(label) + r"-\d+\.txt")
+    return sorted(file for file in RAW.glob("*.txt") if name.fullmatch(file.name))
+
+
 def run(label, runs):
-    for old in RAW.glob(f"{label}-[0-9]*.txt"):
+    for old in result_files(label):
         old.unlink()
     gradlew = str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     env = java_env()
@@ -47,7 +54,7 @@ def run(label, runs):
 
 def load(label):
     values = {}
-    files = sorted(RAW.glob(f"{label}-[0-9]*.txt"))
+    files = result_files(label)
     if not files:
         sys.exit(f"no results for '{label}' in {RAW}")
     for file in files:
