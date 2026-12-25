@@ -5,27 +5,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import model.LidarConfiguration
 import model.Line
-import model.Location
 import model.Point
 import model.Position
 import model.ScanResult
 import model.TiltAngle
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import repository.CurrentPositionRepository
 import repository.LidarDataRepository
-import repository.ObstaclesRepository
 import repository.PathRepository
 import service.LidarScanner
 
 internal class SetCurrentPositionUseCaseTest {
-    private val positions = object : CurrentPositionRepository {
-        val state = MutableStateFlow<Position?>(null)
-        override fun setCurrentPosition(position: Position) {
-            state.value = position
-        }
-        override fun getCurrentPosition() = state
-    }
+    private val positions = FakePositions(null)
     private val results = mutableListOf<ScanResult>()
     private val lidar = object : LidarDataRepository {
         val current = MutableStateFlow<LidarConfiguration?>(null)
@@ -38,20 +29,12 @@ internal class SetCurrentPositionUseCaseTest {
             results.add(result)
         }
     }
-    private val walls = object : ObstaclesRepository {
-        override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) =
-            listOf(Line(Point(-5, 10), Point(5, 10)))
-        override fun setLocation(location: Location) = Unit
-    }
+    private val walls = FakeWalls(listOf(Line(Point(-5, 10), Point(5, 10))))
     private val detections = mutableListOf<Point>()
-    private val paths = object : PathRepository {
-        override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) = emptyList<Point>()
-        override fun isWayClear(from: Point, to: Point) = true
-        override fun getClearance(from: Point, to: Point) = Double.POSITIVE_INFINITY
+    private val paths = object : PathRepository by EmptyMap() {
         override suspend fun addObstacle(list: List<Point>) {
             detections.addAll(list)
         }
-        override suspend fun clearMemorySpace() = detections.clear()
     }
     private val scan = ScanUseCaseImpl(positions, lidar, walls, paths, LidarScanner(RaysFactory()))
     private val setPosition = SetCurrentPositionUseCaseImpl(positions, scan)
