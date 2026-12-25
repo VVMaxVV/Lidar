@@ -29,3 +29,8 @@ compose.desktop {
         }
     }
 }
+
+// build-logic is a build of its own: the tasks of this one do not include its tasks
+listOf("ktlintCheck", "ktlintFormat").forEach { name ->
+    tasks.named(name) { dependsOn(gradle.includedBuild("build-logic").task(":$name")) }
+}
