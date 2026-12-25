@@ -13,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -53,7 +54,6 @@ private data class UiSettings(
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null,
     /** Grows with every location switch, so that walls are read again even at the same position. */
     val location: Int = 0,
 )
@@ -87,11 +87,13 @@ internal class SimulatorViewModel(
 ) {
     private val settings = MutableStateFlow(UiSettings())
 
+    private val messages = MutableStateFlow<Message?>(null)
+
+    /** The last message. It does not go through [state], so it is shown even if the state fails. */
+    val message: StateFlow<Message?> = messages
+
     /** Shows what no command expected. Cancellation does not come here. */
-    private val errorHandler = CoroutineExceptionHandler { _, error ->
-        error.printStackTrace()
-        showMessage("Unexpected error: ${error.message ?: error.javaClass.simpleName}")
-    }
+    private val errorHandler = CoroutineExceptionHandler { _, error -> showError("Unexpected error", error) }
 
     // All commands run one at a time, so the repositories are never changed from two threads.
     private val scope = CoroutineScope(SupervisorJob() + dispatcher.limitedParallelism(1) + errorHandler)
@@ -129,6 +131,7 @@ internal class SimulatorViewModel(
         Scan(sensor, worldRays, detections)
     }
 
+    /** After an error in its calculation it never changes again, only a message tells about it. */
     val state: StateFlow<SimulatorState> = combine(
         settings,
         surroundings,
@@ -147,9 +150,10 @@ internal class SimulatorViewModel(
             view = scan.sensor.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
-            message = ui.message,
         )
-    }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
+    }
+        .catch { showError("The picture is frozen, restart the app", it) }
+        .stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     init {
         // The same values the parameters panel starts with.
@@ -263,7 +267,10 @@ internal class SimulatorViewModel(
         scope.launch { clearTrajectoryUseCase.execute() }
     }
 
-    private fun showMessage(text: String) {
-        settings.update { it.copy(message = Message((it.message?.id ?: 0) + 1, text)) }
+    private fun showError(text: String, error: Throwable) {
+        error.printStackTrace()
+        showMessage("$text: ${error.message ?: error.javaClass.simpleName}")
     }
+
+    private fun showMessage(text: String) = messages.update { Message((it?.id ?: 0) + 1, text) }
 }

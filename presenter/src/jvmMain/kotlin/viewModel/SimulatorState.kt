@@ -6,7 +6,7 @@ import model.Point
 import model.Position
 import model.Ray
 
-/** Everything the window shows. The UI only reads it. */
+/** Everything the window shows except messages. The UI only reads it. */
 internal data class SimulatorState(
     val position: Position? = null,
     val goal: Point? = null,
@@ -23,7 +23,6 @@ internal data class SimulatorState(
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null,
 )
 
 internal enum class Movement(val buttonText: String) {

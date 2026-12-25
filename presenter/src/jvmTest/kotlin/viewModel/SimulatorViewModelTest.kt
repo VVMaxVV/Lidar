@@ -22,6 +22,7 @@ import model.Location
 import model.Motion
 import model.Point
 import model.Position
+import model.Ray
 import model.TiltAngle
 import model.sealedClass.Movements
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import repository.LocationRepository
+import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
 import kotlin.time.Duration
@@ -92,9 +94,9 @@ internal class SimulatorViewModelTest {
     fun `GIVEN impossible lidar parameters THEN a message is shown and the next ones work`() {
         awaitState { it.view != null }
         viewModel.setupConfiguration(0, 48.0, 50.0, 45.0)
-        assertEquals(defaultView, awaitState { it.message?.text == "Incorrect lidar configuration" }.view)
+        assertEquals(defaultView, awaitState { viewModel.message.value?.text == "Incorrect lidar configuration" }.view)
         viewModel.setupConfiguration(16, 48.0, 50.0, visibleRange = 0.0)
-        assertEquals(defaultView, awaitState { it.message?.id == 2L }.view)
+        assertEquals(defaultView, awaitState { viewModel.message.value?.id == 2L }.view)
 
         viewModel.setupConfiguration(8, 48.0, 50.0, 40.0)
 
@@ -118,7 +120,7 @@ internal class SimulatorViewModelTest {
 
         awaitState(viewModel) {
             it.movement == Movement.STOPPED &&
-                it.message?.text == "Unexpected error: CurrentPositionNotDefinedException"
+                viewModel.message.value?.text == "Unexpected error: CurrentPositionNotDefinedException"
         }
     }
 
@@ -133,10 +135,31 @@ internal class SimulatorViewModelTest {
         }
 
         viewModel.press(Movements.MoveForward)
-        awaitState(viewModel) { it.message?.text == "Unexpected error: broken" }
+        awaitState(viewModel) { viewModel.message.value?.text == "Unexpected error: broken" }
         viewModel.setGoal("1", "2")
 
         awaitState(viewModel) { it.goal == Point(1, 2) }
+    }
+
+    @Test
+    fun `GIVEN the state cannot be calculated THEN a message tells that the picture is frozen`() {
+        var isBroken = false
+        val viewModel = viewModel {
+            single<GetUiRaysUseCase> {
+                object : GetUiRaysUseCase {
+                    override fun execute(configuration: LidarConfiguration) =
+                        if (isBroken) error("broken") else emptyList<Ray>()
+                }
+            }
+        }
+        awaitState(viewModel) { it.view == defaultView }
+        isBroken = true
+
+        viewModel.setupConfiguration(8, 48.0, 50.0, 45.0)
+
+        awaitState(viewModel) {
+            viewModel.message.value?.text == "The picture is frozen, restart the app: broken" && it.view == defaultView
+        }
     }
 
     @Test
@@ -147,7 +170,7 @@ internal class SimulatorViewModelTest {
         viewModel.setGoal("1", "2")
 
         val state = awaitState(viewModel) { it.goal != null && it.movement == Movement.STOPPED }
-        assertNull(state.message)
+        assertNull(viewModel.message.value)
     }
 
     @Test
@@ -184,7 +207,7 @@ internal class SimulatorViewModelTest {
         viewModel.toggleMoveToGoal()
 
         val state = awaitState(viewModel) {
-            it.message?.text == "Path to goal not exist" && it.movement == Movement.STOPPED
+            viewModel.message.value?.text == "Path to goal not exist" && it.movement == Movement.STOPPED
         }
         assertEquals("Start move", state.movement.buttonText)
         assertEquals(listOf("Start move", "Stop move"), Movement.entries.map { it.buttonText })
@@ -202,7 +225,7 @@ internal class SimulatorViewModelTest {
 
             viewModel.toggleMoveToGoal()
 
-            awaitState(viewModel) { it.message?.text == text && it.movement == Movement.STOPPED }
+            awaitState(viewModel) { viewModel.message.value?.text == text && it.movement == Movement.STOPPED }
         }
     }
 
@@ -272,10 +295,10 @@ internal class SimulatorViewModelTest {
         viewModel.setGoal("1", "2")
 
         viewModel.setGoal("1.5", "2")
-        awaitState { it.message?.text == "Incorrect goal coordinate" && it.goal == Point(1, 2) }
+        awaitState { viewModel.message.value?.text == "Incorrect goal coordinate" && it.goal == Point(1, 2) }
         viewModel.setGoal("3", "")
 
-        awaitState { it.message?.id == 2L && it.goal == Point(1, 2) }
+        awaitState { viewModel.message.value?.id == 2L && it.goal == Point(1, 2) }
     }
 
     @Test
