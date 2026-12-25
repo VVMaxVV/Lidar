@@ -12,9 +12,13 @@ import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.get
 import ui.MainWindow
 import java.awt.GraphicsEnvironment
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
+import kotlin.system.exitProcess
 
 fun main() {
     uploadModules()
+    val mainWindow = createMainWindow() ?: exitProcess(1)
     val sizes = windowSizes(GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.size)
     application {
         Window(
@@ -28,9 +32,20 @@ fun main() {
             title = "Lidar",
         ) {
             LaunchedEffect(Unit) { window.minimumSize = sizes.minimum }
-            (get(MainWindow::class.java) as MainWindow).start()
+            mainWindow.start()
         }
     }
+}
+
+// Created before the window: a failure inside it would be shown without its reason
+private fun createMainWindow(): MainWindow? = try {
+    get(MainWindow::class.java) as MainWindow
+} catch (e: Exception) {
+    e.printStackTrace()
+    SwingUtilities.invokeAndWait {
+        JOptionPane.showMessageDialog(null, rootMessage(e), "Lidar cannot start", JOptionPane.ERROR_MESSAGE)
+    }
+    null
 }
 
 private fun uploadModules() {
