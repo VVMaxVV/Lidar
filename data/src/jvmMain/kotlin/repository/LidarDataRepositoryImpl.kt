@@ -80,14 +80,13 @@ internal class LidarDataRepositoryImpl(
                     ),
                     position
                 ).also { rayListFlow.value = it }.forEach { ray ->
-                    getDistanceToAllIntersectionForRay(ray, obstacleList).also { allIntersectionDistanceForRay ->
-                        getNearestInterceptionPoint(allIntersectionDistanceForRay)?.also { point ->
-                            interceptions.add(point)
-                            toNearestObstacle(position.currentCoordinates.getDistance(point)).also {
-                                distanceToIntersection.add(it)
-                            }
-                        }
-                    }
+                    val point = getNearestInterceptionPoint(getDistanceToAllIntersectionForRay(ray, obstacleList))
+                    point?.let(interceptions::add)
+                    // One entry per ray, misses too: the index of an entry is the number of its sector.
+                    distanceToIntersection.add(
+                        point?.let { toNearestObstacle(position.currentCoordinates.getDistance(it)) }
+                            ?: DistanceToCollision.OutOfBound
+                    )
                 }
             }
         }
