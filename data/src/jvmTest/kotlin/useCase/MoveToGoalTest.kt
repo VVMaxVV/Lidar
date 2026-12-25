@@ -1,83 +1,210 @@
 package useCase
 
-import di.dataModule
-import di.domainModule
 import exception.PathNotExistException
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import model.LidarConfiguration
+import model.Motion
 import model.Point
-import model.Position
-import model.TiltAngle
+import model.Robot
+import model.headingTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.koin.dsl.koinApplication
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private const val SECOND = 1
-private const val THIRD = 2
-
-/** The autopilot with the real locations and repositories. Its pauses take no real time. */
+/** The autopilot with the real locations and repositories, in virtual time. */
 internal class MoveToGoalTest {
-    private val koin = koinApplication { modules(dataModule(), domainModule()) }.koin
+    private val simulator = Simulator()
 
-    private val position get() = koin.get<GetCurrentPositionUseCase>().execute().value!!
+    /** Drives and checks that the robot is at the goal and has not touched anything. */
+    private suspend fun assertReached(goal: Point) {
+        simulator.drive(goal)
 
-    private suspend fun start(location: Int, point: Point, degrees: Double = 0.0) {
-        koin.get<SetupLidarConfigurationUseCase>().execute(LidarConfiguration(16, 48.0, 50.0))
-        koin.get<SetSampleLocationUseCase>().execute(koin.get<GetLocationsUseCase>().execute()[location])
-        koin.get<SetCurrentPositionUseCase>().execute(Position(point, TiltAngle.ofDegrees(degrees)))
-    }
-
-    private fun drive(goal: Point) = runTest(timeout = 10.seconds) {
-        koin.get<SetGoalPointUseCase>().execute(goal)
-        koin.get<MoveToGoalUseCase>().execute()
+        assertEquals(goal, simulator.point)
+        assertEquals(simulator.position, simulator.scans.last())
+        simulator.checkSteps()
     }
 
     @Test
-    fun `GIVEN gap in a wall THEN the robot passes it with its size`() {
-        runBlocking { start(THIRD, Point(0, 0)) }
+    fun `GIVEN gap in a wall THEN the robot passes it with its size`() = simulator.run {
+        simulator.start(THIRD, Point(0, 0))
 
-        drive(Point(-15, 0))
-
-        assertEquals(Point(-15, 0), position.currentCoordinates)
+        assertReached(Point(-15, 0))
     }
 
     @Test
-    fun `GIVEN start between cells THEN the robot does not keep the offset next to walls`() {
-        runBlocking { start(THIRD, Point(9.45, 5.55), 90.0) }
+    fun `GIVEN start between cells THEN the robot does not keep the offset next to walls`() = simulator.run {
+        simulator.start(THIRD, Point(9.45, 5.55), 90.0)
 
-        drive(Point(5, 9))
+        assertReached(Point(5, 9))
+    }
 
-        assertEquals(Point(5, 9), position.currentCoordinates)
+    @Test
+    fun `GIVEN goal between cells THEN the robot stops at the goal itself`() = simulator.run {
+        simulator.start(THIRD, Point(0, 0))
+
+        assertReached(Point(3.3, -4.6))
     }
 
     @Test
     fun `GIVEN robot so close to a wall that it is in the cell of the wall THEN it goes around the wall`() {
         // Looking at the wall, along it, and away from it
         for (heading in listOf(90.0, 0.0, 270.0)) {
-            runBlocking { start(THIRD, Point(-9.6, 0.0), heading) }
+            simulator.run {
+                simulator.start(THIRD, Point(-9.6, 0.0), heading)
 
-            drive(Point(-15, 0))
-
-            assertEquals(Point(-15, 0), position.currentCoordinates)
+                assertReached(Point(-15, 0))
+            }
         }
     }
 
     @Test
-    fun `GIVEN robot in a corner of two walls THEN it gets out`() {
-        runBlocking { start(THIRD, Point(9.6, -9.7), 200.0) }
+    fun `GIVEN robot in a corner of two walls THEN it gets out`() = simulator.run {
+        simulator.start(THIRD, Point(9.6, -9.7), 200.0)
 
-        drive(Point(0, 0))
-
-        assertEquals(Point(0, 0), position.currentCoordinates)
+        assertReached(Point(0, 0))
     }
 
     @Test
     fun `GIVEN goal on a wall THEN there is no path`() {
-        runBlocking { start(SECOND, Point(0, 0)) }
+        assertThrows(PathNotExistException::class.java) {
+            simulator.run {
+                simulator.start(SECOND, Point(0, 0))
+                simulator.drive(Point(0, 7))
+            }
+        }
+    }
 
-        assertThrows(PathNotExistException::class.java) { drive(Point(0, 7)) }
+    @Test
+    fun `GIVEN wall that the lidar does not see THEN the robot remembers where it was stopped`() {
+        val settings = listOf(
+            null,
+            LidarConfiguration(1, 16.0, 1.0),
+            LidarConfiguration(2, 160.0, 50.0),
+        )
+        for (lidar in settings) {
+            simulator.run {
+                simulator.start(SECOND, Point(0, 0), lidar = lidar)
+
+                simulator.drive(Point(0, 12))
+
+                assertEquals(Point(0, 12), simulator.point)
+                simulator.checkSteps()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN wall seen from its end THEN its end is found by touch`() {
+        // An even number of rays has none in the middle, and the first wall is exactly there
+        for (location in listOf(SECOND, THIRD)) {
+            for (goal in listOf(Point(-9, -9), Point(-9, 9), Point(5, 0), Point(3, 10), Point(0, 19))) {
+                simulator.run {
+                    simulator.start(location, Point(7, 7), 90.0)
+
+                    assertReached(goal)
+                }
+            }
+        }
+        simulator.run {
+            simulator.start(THIRD, Point(-10, 12))
+
+            assertReached(Point(-16, -1))
+        }
+    }
+
+    @Test
+    fun `GIVEN wall that comes into range on the way THEN the robot turns before it reaches the wall`() =
+        simulator.run {
+            // The wall is at y = 7
+            simulator.start(SECOND, Point(0, 0), lidar = LidarConfiguration(16, 48.0, 5.0))
+
+            assertReached(Point(0, 12))
+
+            val nearest = simulator.steps.filter { it.to.point.x < 5 && it.to.point.y < 7 }.maxOf { it.to.point.y }
+            assertTrue("y = $nearest", nearest in 1.0..6.3)
+            assertTrue("${simulator.searches} searches", simulator.searches < 25)
+        }
+
+    @Test
+    fun `GIVEN nothing new on the way THEN the path is planned once`() = simulator.run {
+        simulator.start(FIRST, Point(0, 0))
+
+        assertReached(Point(8, 15))
+
+        assertEquals(1, simulator.searches)
+    }
+
+    @Test
+    fun `GIVEN known map THEN the robot does not stop at corners and slows down before the goal`() = simulator.run {
+        simulator.start(THIRD, Point(0, 0))
+        simulator.drive(Point(-15, 0))
+        simulator.drive(Point(0, 0))
+        val before = simulator.steps.size
+        simulator.drive(Point(-15, 0))
+
+        val steps = simulator.steps.drop(before)
+        // At the start it turns to the first point, the last steps are the end of the way
+        val onTheWay = steps.dropWhile { it.speed < Robot.SPEED / 2 }.dropLast(8)
+        assertTrue("${onTheWay.minOf { it.speed }}", onTheWay.all { it.speed > 0.5 })
+        assertTrue("${onTheWay.maxOf { it.speed }}", onTheWay.any { it.speed > Robot.SPEED - 1e-6 })
+        assertTrue("${steps[steps.size - 3].speed}", steps[steps.size - 3].speed < Robot.SPEED / 2)
+        // Goes diagonally
+        assertTrue(steps.any { it.speed > 9 && it.to.position.currentTiltAngle.degrees % 90 in 10.0..80.0 })
+    }
+
+    @Test
+    fun `GIVEN goal at the side THEN the robot turns while it drives`() = simulator.run {
+        simulator.start(FIRST, Point(0, 0))
+        val goal = Point(8, 8)
+
+        assertReached(goal)
+
+        val curve = simulator.steps.takeWhile { it.turn > 0.1 }
+        assertTrue(curve.isNotEmpty() && curve.all { it.distance > 0 })
+        assertTrue(simulator.steps.size * 0.016 < 2)
+        // Straight to the goal after the curve
+        val aimed = simulator.steps[curve.size].to
+        assertEquals(0.0, aimed.position.currentTiltAngle.turnTo(aimed.point.headingTo(goal)), 1.0)
+    }
+
+    @Test
+    fun `GIVEN goal changed on the way THEN the robot goes to the new one`() = simulator.run {
+        simulator.start(FIRST, Point(0, 0))
+        val drive = launch { simulator.drive(Point(0, 15)) }
+        delay(500.milliseconds)
+
+        simulator.setGoal(Point(0, -8))
+        drive.join()
+
+        assertEquals(Point(0, -8), simulator.point)
+        assertTrue(simulator.steps.maxOf { it.to.point.y } < 8)
+    }
+
+    @Test
+    fun `GIVEN cancelled drive THEN the robot stands still and has scanned from there`() = simulator.run {
+        simulator.start(FIRST, Point(0, 0))
+        val drive = launch { simulator.drive(Point(0, 15)) }
+        delay(500.milliseconds)
+        val position = simulator.position
+
+        drive.cancel()
+        delay(5.seconds)
+
+        assertTrue(position.currentCoordinates.y > 1)
+        assertEquals(position, simulator.position)
+        assertEquals(position, simulator.scans.last())
+    }
+
+    @Test
+    fun `GIVEN robot moved by hand after a drive THEN the next drive starts from there`() = simulator.run {
+        simulator.start(SECOND, Point(0, 0))
+        simulator.drive(Point(5, 0))
+        simulator.hold(Motion(forward = 0.3, left = 1.0, turn = 0.5), 700.milliseconds)
+
+        assertReached(Point(0, 12))
     }
 }

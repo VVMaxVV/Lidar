@@ -68,7 +68,8 @@ internal class PathClearanceTest {
 
             if (path.isNotEmpty()) assertTrue("Start $start -> ${path.first()}", isMovePossible(start, path.first()))
             path.zipWithNext { from, to -> assertTrue("$from -> $to", isMovePossible(from, to)) }
-            if (path.size > 1) paths++
+            // A clear straight way is a path of one point
+            if (path.isNotEmpty()) paths++
         }
         assertTrue("$paths paths", paths > 150)
     }

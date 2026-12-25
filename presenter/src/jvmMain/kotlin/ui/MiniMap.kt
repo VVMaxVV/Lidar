@@ -27,7 +27,8 @@ internal fun MiniMap(state: SimulatorState, modifier: Modifier = Modifier) {
             drawLine(Color.White, viewport.toScreen(it.start), viewport.toScreen(it.end), 0.6.dp.toPx())
         }
         if (state.isTrajectoryVisible) {
-            state.trajectory.zipWithNext { from, to ->
+            // The trajectory gets a point only after some distance, so the last part goes to the robot itself.
+            (state.trajectory + listOfNotNull(state.position?.currentCoordinates)).zipWithNext { from, to ->
                 drawLine(Color.Blue, viewport.toScreen(from), viewport.toScreen(to), 3.dp.toPx())
             }
         }

@@ -1,12 +1,17 @@
 package di
 
 import factory.RaysFactory
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import service.CollisionDetector
 import service.LidarScanner
+import service.SimulationLoop
+import service.Steering
 import useCase.ClearTrajectoryUseCase
+import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
@@ -24,6 +29,7 @@ import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
 import useCase.impl.ClearTrajectoryUseCaseImpl
+import useCase.impl.DriveUseCaseImpl
 import useCase.impl.GetCurrentPositionUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
@@ -40,11 +46,17 @@ import useCase.impl.SetCurrentPositionUseCaseImpl
 import useCase.impl.SetGoalPointUseCaseImpl
 import useCase.impl.SetSampleLocationUseCaseImpl
 import useCase.impl.SetupLidarConfigurationUseCaseImpl
+import kotlin.time.TimeSource
 
 internal fun useCaseModule() = module {
     singleOf(::RaysFactory)
     singleOf(::LidarScanner)
     singleOf(::CollisionDetector)
+    singleOf(::Steering)
+    singleOf(::SimulationLoop)
+    // The clock of the simulation and the threads for commands and calculations, tests replace both.
+    single<TimeSource> { TimeSource.Monotonic }
+    single<CoroutineDispatcher> { Dispatchers.Default }
     singleOf(::ScanUseCaseImpl) bind ScanUseCase::class
     singleOf(::GetScanResultUseCaseImpl) bind GetScanResultUseCase::class
     singleOf(::GetLidarUiRaysUseCaseImpl) bind GetUiRaysUseCase::class
@@ -57,6 +69,7 @@ internal fun useCaseModule() = module {
     singleOf(::GetGoalPointUseCaseImpl) bind GetGoalPointUseCase::class
     singleOf(::IsMovePossibleUseCaseImpl) bind IsMovePossibleUseCase::class
     singleOf(::MoveUseCaseImpl) bind MoveUseCase::class
+    singleOf(::DriveUseCaseImpl) bind DriveUseCase::class
     singleOf(::MoveToGoalUseCaseImpl) bind MoveToGoalUseCase::class
     singleOf(::GetTrajectoryUseCaseImpl) bind GetTrajectoryUseCase::class
     singleOf(::ClearTrajectoryUseCaseImpl) bind ClearTrajectoryUseCase::class

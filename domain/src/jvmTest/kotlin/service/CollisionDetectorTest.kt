@@ -1,25 +1,46 @@
 package service
 
 import model.Line
-import model.Location
 import model.Point
 import model.Robot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import repository.ObstaclesRepository
+import useCase.impl.FakeWalls
 
 internal class CollisionDetectorTest {
     // The robot is on the right of it, at y = 0 unless said otherwise
     private val wall = Line(Point(0, -5), Point(0, 5))
 
-    private fun isWayFree(start: Point, end: Point, vararg walls: Line = arrayOf(wall)) = CollisionDetector(
-        object : ObstaclesRepository {
-            override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) = walls.toList()
-            override fun setLocation(location: Location) = Unit
-        },
-    ).isWayFree(start, end)
+    private fun isWayFree(start: Point, end: Point, vararg walls: Line = arrayOf(wall)) =
+        CollisionDetector(FakeWalls(walls.toList())).isWayFree(start, end)
+
+    private fun follow(start: Point, end: Point) = CollisionDetector(FakeWalls(listOf(wall))).follow(start, end)
+
+    @Test
+    fun `GIVEN free way THEN the robot gets to its end`() {
+        assertEquals(Stop(Point(1, 3), contact = null), follow(Point(2, 0), Point(1, 3)))
+    }
+
+    @Test
+    fun `GIVEN way into a wall THEN the robot stops near it and the touched point is known`() {
+        val stop = follow(Point(1, 1), Point(-1, 1))
+
+        assertEquals(Robot.RADIUS, stop.point.x, 0.002)
+        assertTrue(stop.point.x >= Robot.RADIUS)
+        assertEquals(Point(0, 1), stop.contact)
+        // The next step into the wall changes nothing, along the wall it is free
+        assertEquals(stop.point.x, follow(stop.point, Point(-1, 1)).point.x, 0.002)
+        assertNull(follow(stop.point, stop.point.movedBy(0.0, 1.0)).contact)
+        assertNull(follow(stop.point, stop.point.movedBy(1.0, 0.0)).contact)
+    }
+
+    @Test
+    fun `GIVEN end of a wall beside the way THEN the end is the touched point`() {
+        assertEquals(Point(0, 5), follow(Point(2.0, 5.3), Point(-2.0, 5.3)).contact)
+    }
 
     @Test
     fun `GIVEN way towards a wall THEN it ends where the robot touches the wall`() {

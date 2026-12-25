@@ -1,6 +1,7 @@
 package repository
 
 import factory.PathFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import model.GridSpace
@@ -10,19 +11,41 @@ import model.Position
 import model.Robot
 import util.COORDINATE_TOLERANCE
 import util.getDistance
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Distance that planned ways keep from everything seen: a detection makes the whole cell around it a wall. */
-private const val CLEARANCE = 0.5
-
-/** Detections closer than this to a known one are not stored. The clearance has room for the difference. */
-private const val DETECTION_SPACING = CLEARANCE - Robot.RADIUS
+/**
+ * Detections closer than this to a known one are not stored. The clearance has room for the difference,
+ * and a robot that touches a wall is still closer to a stored point than the steering allows on a curve.
+ */
+private const val DETECTION_SPACING = 0.04
 
 private data class Cell(val x: Int, val y: Int) {
     val centre get() = Point(x, y)
+
+    /** Whether a part of the way is inside the cell. A way along the border is outside. */
+    fun isCrossedBy(way: Line): Boolean {
+        val (first, last) = getPartWithin(way.startPoint.x, way.endPoint.x, x)
+        val (firstByY, lastByY) = getPartWithin(way.startPoint.y, way.endPoint.y, y)
+        return minOf(last, lastByY) - maxOf(first, firstByY) > COORDINATE_TOLERANCE
+    }
+
+    /** The shares of the way where its coordinate is within the cell around [centre], reversed if there are none. */
+    private fun getPartWithin(start: Double, end: Double, centre: Int): Pair<Double, Double> {
+        val delta = end - start
+        if (abs(delta) < COORDINATE_TOLERANCE) {
+            return if (abs(start - centre) < 0.5 - COORDINATE_TOLERANCE) 0.0 to 1.0 else 1.0 to 0.0
+        }
+        val first = (centre - 0.5 - start) / delta
+        val second = (centre + 0.5 - start) / delta
+        return maxOf(minOf(first, second), 0.0) to minOf(maxOf(first, second), 1.0)
+    }
 }
 
-internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRepository {
+internal class PathRepositoryImpl(
+    private val pathFactory: PathFactory,
+    private val searchDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : PathRepository {
     /** Points where an obstacle has been seen, by cell. The map itself has no fixed size. */
     private val obstacles = mutableMapOf<Cell, MutableList<Point>>()
 
@@ -33,7 +56,7 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
         // Next to a wall the cell of the goal can be occupied, although the robot fits there.
         val isGoalBesideWall = goalCell in obstacles
         val to = if (isGoalBesideWall) {
-            nearestFreeCell(goal) { isWayClear(it, goal) } ?: return emptyList()
+            nearestFreeCell(goal) { isFarEnough(it, goal) } ?: return emptyList()
         } else {
             goalCell
         }
@@ -55,7 +78,7 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
         val grid = Array(width.toInt()) { BooleanArray(height.toInt()) { true } }
         obstacles.keys.forEach { grid[it.x - minX][it.y - minY] = false }
 
-        val path = withContext(Dispatchers.Default) {
+        val path = withContext(searchDispatcher) {
             pathFactory.get(
                 start = Point(from.x - minX, from.y - minY),
                 goal = Point(to.x - minX, to.y - minY),
@@ -86,18 +109,34 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
             .firstOrNull { it !in obstacles && suitable(it.centre) }
     }
 
-    /** Whether nothing seen is too close to the straight way between two points. */
-    private fun isWayClear(from: Point, to: Point): Boolean {
+    override fun isWayClear(from: Point, to: Point): Boolean {
         val way = Line(from, to)
-        val start = toCell(from)
-        val end = toCell(to)
-        for (x in minOf(start.x, end.x) - 1..maxOf(start.x, end.x) + 1) {
-            for (y in minOf(start.y, end.y) - 1..maxOf(start.y, end.y) + 1) {
-                val seen = obstacles[Cell(x, y)] ?: continue
-                if (seen.any { getDistance(it, way) < CLEARANCE - COORDINATE_TOLERANCE }) return false
-            }
+        return isFarEnough(from, to) && getCellsAlong(way).none { it in obstacles && it.isCrossedBy(way) }
+    }
+
+    override fun getClearance(from: Point, to: Point): Double {
+        val way = Line(from, to)
+        return getCellsAlong(way)
+            .flatMap { obstacles[it].orEmpty() }
+            .minOfOrNull { getDistance(it, way) }
+            ?: Double.POSITIVE_INFINITY
+    }
+
+    private fun isFarEnough(from: Point, to: Point) = getClearance(from, to) >= Robot.CLEARANCE - COORDINATE_TOLERANCE
+
+    /** All cells with a point that is not further from the way than the clearance. */
+    private fun getCellsAlong(way: Line) = sequence {
+        val (from, to) = listOf(way.startPoint, way.endPoint).sortedBy { it.x }
+        val reach = 0.5 + Robot.CLEARANCE
+        val slope = if (to.x > from.x) (to.y - from.y) / (to.x - from.x) else 0.0
+        for (x in toIndex(from.x) - 1..toIndex(to.x) + 1) {
+            // The part of the way that is near this column of cells
+            val left = (x - reach).coerceIn(from.x, to.x)
+            val right = (x + reach).coerceIn(from.x, to.x)
+            val first = if (left == from.x) from.y else from.y + (left - from.x) * slope
+            val last = if (right == to.x) to.y else from.y + (right - from.x) * slope
+            for (y in toIndex(minOf(first, last)) - 1..toIndex(maxOf(first, last)) + 1) yield(Cell(x, y))
         }
-        return true
     }
 
     /** The nearest grid cell. Obstacles and the search must round the same way. */

@@ -24,7 +24,7 @@ internal class LidarScanner(private val raysFactory: RaysFactory) {
         )
         // The box holds every ray in full, so no wall that a ray can reach is left out.
         val walls = wallsWithin(AABBBox.around(rays.map { it.end } + position.currentCoordinates))
-        return ScanResult(rays.map { measure(it, configuration.maxRange, walls) })
+        return ScanResult(rays.map { measure(it, configuration.maxRange, walls) }, position)
     }
 
     private fun measure(ray: Ray, maxRange: Double, walls: List<Line>): Measurement {

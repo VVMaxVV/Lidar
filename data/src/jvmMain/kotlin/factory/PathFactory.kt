@@ -7,7 +7,12 @@ import java.util.PriorityQueue
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** A turn by 90 degrees costs as much as this many steps: the autopilot needs about the same time for both. */
+/**
+ * A turn by 90 degrees costs as much as this many steps.
+ *
+ * Measured on random drives, although the driven way is smoothed: trips take the same time with 7 and more,
+ * and up to 2% longer with less.
+ */
 internal const val TURN_COST = 9
 
 /** More than any path can cost, with room to add turns. */

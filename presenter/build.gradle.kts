@@ -9,6 +9,7 @@ kotlin {
             dependencies {
                 implementation(project(":data"))
                 implementation(libs.coroutines.debug)
+                implementation(libs.coroutines.test)
                 implementation(compose.desktop.uiTestJUnit4)
             }
         }

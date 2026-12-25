@@ -5,6 +5,9 @@ package model
 data class TiltAngle private constructor(val degrees: Double) {
     fun rotatedBy(degrees: Double) = ofDegrees(this.degrees + degrees)
 
+    /** The shortest signed turn to [other], in [-180, 180). */
+    fun turnTo(other: TiltAngle) = (other.degrees - degrees + 180).mod(360.0) - 180
+
     companion object {
         fun ofDegrees(degrees: Double): TiltAngle {
             val angle = degrees.mod(360.0)

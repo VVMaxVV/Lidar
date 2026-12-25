@@ -2,12 +2,14 @@ package viewModel
 
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
+import exception.RobotStuckException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
 import model.LidarConfiguration
@@ -28,6 +31,7 @@ import model.Position
 import model.Ray
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
+import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
@@ -36,7 +40,6 @@ import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
-import useCase.MoveUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
@@ -69,12 +72,14 @@ internal class SimulatorViewModel(
     private val setGoalPointUseCase: SetGoalPointUseCase,
     private val setSampleLocationUseCase: SetSampleLocationUseCase,
     private val setupLidarConfigurationUseCase: SetupLidarConfigurationUseCase,
-    private val moveUseCase: MoveUseCase,
+    private val driveUseCase: DriveUseCase,
     private val moveToGoalUseCase: MoveToGoalUseCase,
     private val clearTrajectoryUseCase: ClearTrajectoryUseCase,
     private val getUiRaysUseCase: GetUiRaysUseCase,
     private val getObstaclesAroundUseCase: GetObstaclesAroundUseCase,
     private val distanceToCollisionMapper: DistanceToCollisionMapper,
+    private val controls: Controls,
+    dispatcher: CoroutineDispatcher,
     getCurrentPositionUseCase: GetCurrentPositionUseCase,
     getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
@@ -90,8 +95,10 @@ internal class SimulatorViewModel(
     }
 
     // All commands run one at a time, so the repositories are never changed from two threads.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1) + errorHandler)
-    private var moveToGoalJob: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher.limitedParallelism(1) + errorHandler)
+
+    /** The only coroutine that moves the robot: the autopilot or the manual control. Commands replace it. */
+    private var drive: Job? = null
 
     /** The locations that can be selected, the first one is selected at start. */
     val locations: List<Location> = getLocationsUseCase.execute()
@@ -103,9 +110,10 @@ internal class SimulatorViewModel(
         getCurrentPositionUseCase.execute(),
     ) { location, position -> location to position }
         .runningFold(null as Surroundings?) { previous, (location, position) ->
+            // Walls are looked up by chunks, so the same ones are found from anywhere in a chunk.
             val moved = previous == null ||
                 previous.location != location ||
-                previous.position?.currentCoordinates != position?.currentCoordinates
+                previous.position?.currentCoordinates?.getChunk() != position?.currentCoordinates?.getChunk()
             val walls = if (moved) getObstaclesAroundUseCase.execute(MINI_MAP_RANGE) else previous!!.walls
             Surroundings(location, position, walls)
         }
@@ -171,15 +179,27 @@ internal class SimulatorViewModel(
         }
     }
 
-    fun move(movement: Movements) {
+    /** A control is pressed. It moves the robot until it is released, and takes over from the autopilot. */
+    fun press(movement: Movements) {
         scope.launch {
-            moveUseCase.execute(movement)
+            stopAutopilot()
+            controls.press(movement)
+            if (drive?.isActive != true) drive = scope.launch { driveUseCase.execute(controls::getMotion) }
         }
+    }
+
+    fun release(movement: Movements) {
+        scope.launch { controls.release(movement) }
+    }
+
+    /** Stops the manual driving at once, when the keys can no longer be followed. */
+    fun releaseAll() {
+        scope.launch { controls.releaseAll() }
     }
 
     fun setLocation(location: Location) {
         scope.launch {
-            stopMoving()
+            stopDriving()
             setSampleLocationUseCase.execute(location)
             settings.update { it.copy(location = it.location + 1) }
         }
@@ -197,42 +217,49 @@ internal class SimulatorViewModel(
 
     fun toggleMoveToGoal() {
         scope.launch {
-            if (moveToGoalJob?.isActive == true) {
-                stopMoving()
-                return@launch
-            }
-            startMoving()
+            val isMoving = settings.value.movement == Movement.MOVING
+            stopDriving()
+            if (!isMoving) startAutopilot()
         }
     }
 
-    private fun startMoving() {
+    private fun startAutopilot() {
         settings.update { it.copy(movement = Movement.MOVING) }
-        val job = scope.launch {
+        drive = scope.launch {
             try {
                 moveToGoalUseCase.execute()
                 showMessage("Destination reached")
-            } catch (e: PathNotExistException) {
+            } catch (_: PathNotExistException) {
                 showMessage("Path to goal not exist")
-            } catch (e: GoalPointNotDefinedException) {
+            } catch (_: GoalPointNotDefinedException) {
                 showMessage("Goal point not defined")
+            } catch (_: RobotStuckException) {
+                showMessage("Robot is stuck on the way to the goal")
+            } finally {
+                // However the drive ends, unless a command has already replaced it.
+                if (drive === currentCoroutineContext().job) {
+                    settings.update { it.copy(movement = Movement.STOPPED) }
+                }
             }
         }
-        moveToGoalJob = job
-        // However the job ends, unless a newer one has taken its place.
-        job.invokeOnCompletion {
-            if (moveToGoalJob === job) settings.update { it.copy(movement = Movement.STOPPED) }
-        }
+    }
+
+    private fun stopAutopilot() {
+        if (settings.value.movement == Movement.MOVING) stopDriving()
+    }
+
+    /** Nothing moves the robot after this. */
+    private fun stopDriving() {
+        controls.releaseAll()
+        drive?.cancel()
+        drive = null
+        settings.update { it.copy(movement = Movement.STOPPED) }
     }
 
     fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
 
     fun clearTrajectory() {
         scope.launch { clearTrajectoryUseCase.execute() }
-    }
-
-    private fun stopMoving() {
-        moveToGoalJob?.cancel()
-        settings.update { it.copy(movement = Movement.STOPPED) }
     }
 
     private fun showMessage(text: String) {

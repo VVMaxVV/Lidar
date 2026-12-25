@@ -12,6 +12,12 @@ interface PathRepository {
      * @param isReachable whether the robot can go from [start] straight to the point
      */
     suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point>
+
+    /** Whether the straight way keeps its distance from everything seen and crosses no occupied cell. */
+    fun isWayClear(from: Point, to: Point): Boolean
+
+    /** Distance from the straight way to the nearest detection. Those out of the planning distance do not count. */
+    fun getClearance(from: Point, to: Point): Double
     suspend fun addObstacle(list: List<Point>)
     suspend fun clearMemorySpace()
 }

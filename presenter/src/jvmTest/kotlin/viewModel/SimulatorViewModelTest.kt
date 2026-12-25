@@ -4,7 +4,9 @@ import di.dataModule
 import di.domainModule
 import di.presenterModule
 import exception.CurrentPositionNotDefinedException
+import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
+import exception.RobotStuckException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -16,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import model.LidarConfiguration
 import model.Line
 import model.Location
+import model.Motion
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -30,6 +33,7 @@ import org.koin.dsl.module
 import repository.LocationRepository
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import kotlin.time.Duration
 
 internal class SimulatorViewModelTest {
     private val viewModel = viewModel()
@@ -102,12 +106,12 @@ internal class SimulatorViewModelTest {
         val viewModel = viewModel {
             single<MoveUseCase> {
                 object : MoveUseCase {
-                    override suspend fun execute(movements: Movements) = error("broken")
+                    override suspend fun execute(motion: Motion, elapsed: Duration) = error("broken")
                 }
             }
         }
 
-        viewModel.move(Movements.MoveForward)
+        viewModel.press(Movements.MoveForward)
         awaitState(viewModel) { it.message?.text == "Unexpected error: broken" }
         viewModel.setGoal("1", "2")
 
@@ -166,6 +170,21 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
+    fun `GIVEN any known failure of the autopilot THEN its message is shown`() {
+        val messages = mapOf(
+            GoalPointNotDefinedException() to "Goal point not defined",
+            RobotStuckException() to "Robot is stuck on the way to the goal",
+        )
+        messages.forEach { (failure, text) ->
+            val viewModel = withAutopilot { throw failure }
+
+            viewModel.toggleMoveToGoal()
+
+            awaitState(viewModel) { it.message?.text == text && it.movement == Movement.STOPPED }
+        }
+    }
+
+    @Test
     fun `GIVEN walls within the range THEN the measuring rays end at them`() {
         // The first location is a closed room, so every ray hits a wall.
         val state = awaitState { it.worldRays.isNotEmpty() }
@@ -194,7 +213,7 @@ internal class SimulatorViewModelTest {
             start = Position(Point(100, 100), TiltAngle.ofDegrees(0.0)),
         )
         viewModel.setGoal("0", "5")
-        viewModel.move(Movements.MoveForward)
+        viewModel.press(Movements.MoveForward)
         awaitState { it.goal != null && it.trajectory.isNotEmpty() }
 
         viewModel.setLocation(other)

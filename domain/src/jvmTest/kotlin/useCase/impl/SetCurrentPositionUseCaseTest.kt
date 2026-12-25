@@ -46,6 +46,8 @@ internal class SetCurrentPositionUseCaseTest {
     private val detections = mutableListOf<Point>()
     private val paths = object : PathRepository {
         override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) = emptyList<Point>()
+        override fun isWayClear(from: Point, to: Point) = true
+        override fun getClearance(from: Point, to: Point) = Double.POSITIVE_INFINITY
         override suspend fun addObstacle(list: List<Point>) {
             detections.addAll(list)
         }

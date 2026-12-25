@@ -34,17 +34,20 @@ fun getPointIntersectionOfLines(firstLine: Line, secondLine: Line): Point? =
 
 fun isLineIntersection(firstLine: Line, secondLine: Line) = getPointIntersectionOfLines(firstLine, secondLine) != null
 
-/** The shortest distance from [point] to any point of [line]. */
-fun getDistance(point: Point, line: Line): Double {
+/** The point of [line] nearest to [point]. */
+fun getNearestPoint(point: Point, line: Line): Point {
     val dx = line.endPoint.x - line.startPoint.x
     val dy = line.endPoint.y - line.startPoint.y
     val lengthSquared = dx * dx + dy * dy
-    if (lengthSquared == 0.0) return point.getDistance(line.startPoint)
+    if (lengthSquared == 0.0) return line.startPoint
 
     val along = ((point.x - line.startPoint.x) * dx + (point.y - line.startPoint.y) * dy) / lengthSquared
     val nearest = along.coerceIn(0.0, 1.0)
-    return point.getDistance(line.startPoint.movedBy(nearest * dx, nearest * dy))
+    return line.startPoint.movedBy(nearest * dx, nearest * dy)
 }
+
+/** The shortest distance from [point] to any point of [line]. */
+fun getDistance(point: Point, line: Line) = point.getDistance(getNearestPoint(point, line))
 
 /** The shortest distance between two lines, zero if they meet. */
 fun getDistance(firstLine: Line, secondLine: Line): Double {

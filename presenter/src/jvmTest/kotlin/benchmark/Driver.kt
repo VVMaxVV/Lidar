@@ -17,8 +17,11 @@ class Driver(private val app: App) {
         app.settle()
     }
 
-    /** What one key press does. */
-    fun move(movement: Movements) = viewModel.move(movement)
+    /** A short tap on a key. */
+    fun move(movement: Movements) {
+        viewModel.press(movement)
+        viewModel.release(movement)
+    }
 
     fun startAutopilot(x: Int, y: Int) {
         viewModel.setGoal(x.toString(), y.toString())

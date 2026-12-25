@@ -20,17 +20,19 @@ import androidx.compose.ui.unit.dp
 import model.Position
 import viewModel.SimulatorState
 import viewModel.SimulatorViewModel
+import kotlin.math.roundToInt
 
 /** Current position, autopilot button and goal fields. */
 @Composable
-internal fun NavigationPanel(state: SimulatorState, viewModel: SimulatorViewModel) {
+internal fun NavigationPanel(state: SimulatorState, viewModel: SimulatorViewModel, goalModifier: Modifier) {
     PositionRow(state.position)
+    Text("Move: W A S D, turn: left and right arrows", Modifier.padding(4.dp))
     Button(onClick = viewModel::toggleMoveToGoal, modifier = Modifier.fillMaxWidth()) {
         Text(state.movement.buttonText)
     }
     var goalX by remember { mutableStateOf("") }
     var goalY by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth()) {
+    Row(goalModifier.fillMaxWidth()) {
         CoordinateField("x:", goalX, Modifier.weight(1f)) { goalX = it }
         CoordinateField("y:", goalY, Modifier.weight(1f)) { goalY = it }
     }
@@ -41,10 +43,10 @@ internal fun NavigationPanel(state: SimulatorState, viewModel: SimulatorViewMode
 
 @Composable
 private fun PositionRow(position: Position?) {
-    // Float hides the noise of trigonometry: 0.9999999999999998 is shown as 1
-    val x = position?.currentCoordinates?.x?.toFloat()?.toInt()
-    val y = position?.currentCoordinates?.y?.toFloat()?.toInt()
-    val angle = position?.currentTiltAngle?.degrees?.toInt()?.let { (360 - it) % 360 }
+    // Whole numbers can be read while the robot moves
+    val x = position?.currentCoordinates?.x?.roundToInt()
+    val y = position?.currentCoordinates?.y?.roundToInt()
+    val angle = position?.currentTiltAngle?.degrees?.roundToInt()?.let { (360 - it) % 360 }
     Row {
         listOf("x: $x", "y: $y", "Angle: $angle°").forEach {
             Text(
@@ -69,11 +71,11 @@ private fun CoordinateField(label: String, value: String, modifier: Modifier, on
 
 /** Trajectory and location buttons under the mini map. */
 @Composable
-internal fun MapPanel(state: SimulatorState, viewModel: SimulatorViewModel) {
+internal fun MapPanel(isTrajectoryVisible: Boolean, viewModel: SimulatorViewModel) {
     Column {
         Row {
             Button(onClick = viewModel::toggleTrajectory, modifier = Modifier.weight(1f)) {
-                Text(if (state.isTrajectoryVisible) "Hide trajectory" else "Show trajectory")
+                Text(if (isTrajectoryVisible) "Hide trajectory" else "Show trajectory")
             }
             Button(onClick = viewModel::clearTrajectory, modifier = Modifier.weight(1f)) {
                 Text("Clear trajectory")
