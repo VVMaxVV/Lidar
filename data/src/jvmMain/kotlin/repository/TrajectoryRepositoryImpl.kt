@@ -1,22 +1,22 @@
 package repository
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import model.Point
-import util.LimitedSizeList
+
+private const val MAX_TRAJECTORY_SIZE = 255
 
 internal class TrajectoryRepositoryImpl : TrajectoryRepository {
-    private val trajectoryState = mutableStateOf<LimitedSizeList<Point>>(LimitedSizeList(255))
+    private val trajectory = MutableStateFlow<List<Point>>(emptyList())
 
     override fun addPoint(point: Point) {
-        trajectoryState.value = trajectoryState.value.also {
-            it.add(point)
-        }
+        trajectory.update { (it + point).takeLast(MAX_TRAJECTORY_SIZE) }
     }
 
-    override fun getTrajectory(): State<List<Point>> = trajectoryState
+    override fun getTrajectory(): StateFlow<List<Point>> = trajectory
 
     override fun clearTrajectory() {
-        trajectoryState.value.clear()
+        trajectory.value = emptyList()
     }
 }

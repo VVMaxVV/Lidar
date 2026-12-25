@@ -28,8 +28,6 @@ kotlin {
                 implementation(project(":core"))
                 implementation(project(":domain"))
 
-                implementation("tech.annexflow.compose:constraintlayout-compose-multiplatform:0.8.3")
-
             }
         }
     }

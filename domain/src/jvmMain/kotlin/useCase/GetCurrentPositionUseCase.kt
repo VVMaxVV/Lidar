@@ -1,8 +1,8 @@
 package useCase
+import kotlinx.coroutines.flow.StateFlow
 
-import androidx.compose.runtime.State
 import model.Position
 
 interface GetCurrentPositionUseCase {
-    fun execute(): State<Position?>
+    fun execute(): StateFlow<Position?>
 }

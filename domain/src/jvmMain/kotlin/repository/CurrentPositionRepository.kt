@@ -1,9 +1,9 @@
 package repository
+import kotlinx.coroutines.flow.StateFlow
 
-import androidx.compose.runtime.State
 import model.Position
 
 interface CurrentPositionRepository {
     suspend fun setCurrentPosition(position: Position)
-    fun getCurrentPosition(): State<Position?>
+    fun getCurrentPosition(): StateFlow<Position?>
 }

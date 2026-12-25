@@ -1,10 +1,10 @@
 package repository
+import kotlinx.coroutines.flow.StateFlow
 
-import androidx.compose.runtime.State
 import model.Point
 
 interface TrajectoryRepository {
     fun addPoint(point: Point)
-    fun getTrajectory(): State<List<Point>>
+    fun getTrajectory(): StateFlow<List<Point>>
     fun clearTrajectory()
 }

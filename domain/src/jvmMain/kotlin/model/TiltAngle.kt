@@ -15,7 +15,6 @@ class TiltAngle(private var angleOnXPlane: Number = 0) {
         if (newAngle < 0) {
             newAngle += 360
         }
-        getAngleOnXPlane = newAngle
-        return TiltAngle(getAngleOnXPlane)
+        return TiltAngle(newAngle)
     }
 }

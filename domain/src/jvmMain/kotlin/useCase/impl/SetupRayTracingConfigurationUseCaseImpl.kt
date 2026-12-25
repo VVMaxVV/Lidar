@@ -6,7 +6,7 @@ import useCase.SetupRayTracingConfigurationUseCase
 
 internal class SetupRayTracingConfigurationUseCaseImpl(private val lidarDataRepository: LidarDataRepository) :
     SetupRayTracingConfigurationUseCase {
-    override fun execute(rayTracingConfiguration: RayTracingConfiguration) {
+    override suspend fun execute(rayTracingConfiguration: RayTracingConfiguration) {
         lidarDataRepository.setupConfiguration(rayTracingConfiguration)
     }
 }

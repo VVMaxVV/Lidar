@@ -32,8 +32,6 @@ kotlin {
                 implementation(project(":domain"))
                 implementation(project(":presenter"))
 
-                implementation("tech.annexflow.compose:constraintlayout-compose-multiplatform:0.8.3")
-
             }
         }
         val jvmTest by getting

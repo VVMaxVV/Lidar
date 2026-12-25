@@ -63,8 +63,8 @@ internal class MoveUseCaseImpl(
 
                 Movements.RotateCounterclockwise -> currentPositionRepository.setCurrentPosition(it.rotateOnXPlane(5f))
             }
-            it.currentCoordinates.apply {
-                trajectoryRepository.addPoint(Point(x, y))
+            currentPositionRepository.getCurrentPosition().value?.let { moved ->
+                trajectoryRepository.addPoint(moved.currentCoordinates.copy())
             }
         }
     }

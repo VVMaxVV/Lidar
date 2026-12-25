@@ -1,49 +1,32 @@
 package benchmark
 
-import model.Point
 import model.Position
-import model.TiltAngle
 import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import org.koin.java.KoinJavaComponent.get
-import viewModel.ControllerMovementsViewModel
-import viewModel.LocationViewModel
-import viewModel.NavigationViewModel
-import viewModel.RayCalculationViewModel
-import viewModel.RefreshContentCanvasViewModel
+import viewModel.Movement
+import viewModel.SimulatorViewModel
 
-/** The only part that depends on how the presentation layer is written: the OLD one. */
+/** The only part that depends on how the presentation layer is written: the NEW one. */
 class Driver(private val app: App) {
-    private val movements: ControllerMovementsViewModel = get(ControllerMovementsViewModel::class.java)
-    private val rays: RayCalculationViewModel = get(RayCalculationViewModel::class.java)
-    private val location: LocationViewModel = get(LocationViewModel::class.java)
-    private val navigation: NavigationViewModel = get(NavigationViewModel::class.java)
-    private val canvas: RefreshContentCanvasViewModel = get(RefreshContentCanvasViewModel::class.java)
+    private val viewModel: SimulatorViewModel = get(SimulatorViewModel::class.java)
 
     fun setup() {
-        rays.setupConfiguration(17, 48, 50, 45)
-        canvas.refreshContent()
+        viewModel.setupConfiguration(16, 48, 50, 45)
         app.settle()
-        location.setSampleLocation(LocationSample.ThirdSample)
-        app.settle()
-        navigation.setCurrentPosition(Position(Point(0, 0), TiltAngle(0)))
-        canvas.refreshContent()
+        viewModel.setLocation(LocationSample.ThirdSample)
         app.settle()
     }
 
-    /** What one key press does (the real app runs it twice: on press and on release). */
-    fun move(movement: Movements) {
-        movements.move(movement)
-        rays.fetchPointsInterception()
-    }
+    /** What one key press does. */
+    fun move(movement: Movements) = viewModel.move(movement)
 
     fun startAutopilot(x: Int, y: Int) {
-        navigation.setGoalCoordinates(Point(x, y))
-        movements.buttonControlMovement()
+        viewModel.setGoal(x.toString(), y.toString())
+        viewModel.toggleMoveToGoal()
     }
 
-    fun isAutopilotRunning() =
-        movements.movementTowardsGoalState.value is ControllerMovementsViewModel.MovementTowardsGoal.Continues
+    fun isAutopilotRunning() = viewModel.state.value.movement == Movement.MOVING
 
-    fun position(): Position? = navigation.currentPosition.value
+    fun position(): Position? = viewModel.state.value.position
 }
