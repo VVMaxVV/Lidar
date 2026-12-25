@@ -33,4 +33,20 @@ internal class ControlsTest {
         time += 1.milliseconds
         assertNull(controls.getMotion())
     }
+
+    @Test
+    fun `GIVEN second tap between two steps THEN it moves the robot too`() {
+        controls.press(Movements.MoveForward)
+        controls.release(Movements.MoveForward)
+        assertEquals(Motion(forward = 1.0), controls.getMotion())
+        time += 45.milliseconds
+
+        controls.press(Movements.MoveForward)
+        controls.release(Movements.MoveForward)
+        time += 5.milliseconds
+
+        assertEquals(Motion(forward = 1.0), controls.getMotion())
+        time += 45.milliseconds
+        assertNull(controls.getMotion())
+    }
 }
