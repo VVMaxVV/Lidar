@@ -1,10 +1,8 @@
 package repository
 
-import androidx.compose.ui.geometry.Offset
 import factory.RaysFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import mapper.OffsetMapper
 import mapper.PointMapper
 import model.Line
 import model.Point
@@ -13,16 +11,12 @@ import model.Ray
 import model.RayTracingConfiguration
 import model.sealedClass.DistanceToCollision
 import repository.PathRepository
-import util.compareTo
-import util.div
 import util.getPointIntersectionOfLines
-import util.minus
 
 internal class LidarDataRepositoryImpl(
     private val obstacleRepository: ObstaclesRepository,
     private val raysFactory: RaysFactory,
     private val pointMapper: PointMapper,
-    private val offsetMapper: OffsetMapper,
     private val pathRepository: PathRepository,
 ) : LidarDataRepository,
     CurrentPositionRepository {
@@ -69,17 +63,17 @@ internal class LidarDataRepositoryImpl(
             rayListFlow.value = rays
             // The box holds every ray in full, so no wall that a ray can reach is left out.
             val box = pointMapper.getAABBBox(
-                rays.map { offsetMapper.toPoint(it.end) } + position.currentCoordinates,
+                rays.map { it.end } + position.currentCoordinates,
             )
             val obstacleList = box
                 ?.let { obstacleRepository.getLinesWithinPoints(it.firstPoint, it.secondPoint) }
                 .orEmpty()
             rays.forEach { ray ->
-                val point = getNearestInterceptionPoint(getDistanceToAllIntersectionForRay(ray, obstacleList))
+                val point = getNearestInterceptionPoint(ray, obstacleList)
                 point?.let(interceptions::add)
                 // One entry per ray, misses too: the index of an entry is the number of its sector.
                 distanceToIntersection.add(
-                    point?.let { toNearestObstacle(position.currentCoordinates.getDistance(it)) }
+                    point?.let { toNearestObstacle(ray.start.getDistance(it), configuration.maxLength) }
                         ?: DistanceToCollision.OutOfBound,
                 )
             }
@@ -89,38 +83,9 @@ internal class LidarDataRepositoryImpl(
         distanceToCollisionFlow.value = distanceToIntersection
     }
 
-    private fun getDistanceToAllIntersectionForRay(ray: Ray, obstaclesList: List<Line>): List<Point?> {
-        val allIntersectionDistanceForRay = mutableListOf<Point?>()
-        obstaclesList.forEach { line ->
-            getPointIntersectionOfLines(
-                ray,
-                Ray(
-                    Offset(line.startPoint.x.toFloat(), line.startPoint.y.toFloat()),
-                    Offset(
-                        line.endPoint.x.toFloat(),
-                        line.endPoint.y.toFloat(),
-                    ),
-                ),
-            ).also {
-                allIntersectionDistanceForRay.add(it)
-            }
-        }
-        return allIntersectionDistanceForRay
-    }
+    private fun getNearestInterceptionPoint(ray: Ray, walls: List<Line>): Point? =
+        walls.mapNotNull { getPointIntersectionOfLines(ray, it) }.minByOrNull { ray.start.getDistance(it) }
 
-    private fun getNearestInterceptionPoint(allPointsIntersection: List<Point?>): Point? {
-        position.value?.let { position ->
-            if (allPointsIntersection.filterNotNull().isNotEmpty()) {
-                return allPointsIntersection.filterNotNull().minBy { position.currentCoordinates.getDistance(it) }
-            }
-        }
-        return null
-    }
-
-    private fun toNearestObstacle(length: Number): DistanceToCollision {
-        rayTracingConfiguration?.let {
-            if (it.maxLength > length) return DistanceToCollision.WithinMeasurement(length)
-        }
-        return DistanceToCollision.OutOfBound
-    }
+    private fun toNearestObstacle(length: Double, maxLength: Double): DistanceToCollision =
+        if (maxLength > length) DistanceToCollision.WithinMeasurement(length) else DistanceToCollision.OutOfBound
 }

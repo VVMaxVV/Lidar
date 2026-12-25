@@ -22,7 +22,9 @@ class AutopilotBenchmark {
         }
         val seconds = (System.nanoTime() - start) / 1e9
         val position = driver.position()
-        val reached = position != null && position.currentCoordinates.getDistance(model.Point(-15, 0)) <= 1
+        val reached =
+            position != null &&
+                position.currentCoordinates.getDistance(model.Point(-15, 0)) <= 1 + util.COORDINATE_TOLERANCE
         report("autopilot.reachedGoal", if (reached) 1 else 0)
         report("autopilot.seconds", seconds)
         report("autopilot.pathSearches", Calls.pathSearches.get() - searches)

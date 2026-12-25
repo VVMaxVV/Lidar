@@ -22,7 +22,7 @@ internal class IsMovePossibleUseCaseImpl(
                 ).currentCoordinates.let { currentCoordinate ->
                 getNearestObstaclesUseCase.execute(
                     currentCoordinate,
-                    2f,
+                    2.0,
                 ).forEach {
                     if (isLineIntersection(Line(currentCoordinate, destination), it)) {
                         return@withContext false

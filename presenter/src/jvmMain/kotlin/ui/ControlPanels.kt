@@ -42,9 +42,10 @@ internal fun NavigationPanel(state: SimulatorState, viewModel: SimulatorViewMode
 
 @Composable
 private fun PositionRow(position: Position?) {
-    val x = position?.currentCoordinates?.x?.toInt()
-    val y = position?.currentCoordinates?.y?.toInt()
-    val angle = position?.currentTiltAngle?.getAngleOnXPlane?.toInt()?.let { (360 - it) % 360 }
+    // Float hides the noise of trigonometry: 0.9999999999999998 is shown as 1
+    val x = position?.currentCoordinates?.x?.toFloat()?.toInt()
+    val y = position?.currentCoordinates?.y?.toFloat()?.toInt()
+    val angle = position?.currentTiltAngle?.degrees?.toInt()?.let { (360 - it) % 360 }
     Row {
         listOf("x: $x", "y: $y", "Angle: $angle°").forEach {
             Text(

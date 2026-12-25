@@ -76,7 +76,7 @@ internal class PathFactory {
             path.add(Point((cell / height).toDouble(), (cell % height).toDouble()))
             cell = parent[cell]
         }
-        path.add(Point(start.x.toDouble(), start.y.toDouble()))
+        path.add(start)
         return path.reversed()
     }
 }

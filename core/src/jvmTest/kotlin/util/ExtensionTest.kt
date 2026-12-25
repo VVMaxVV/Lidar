@@ -7,10 +7,10 @@ import org.junit.Test
 internal class ExtensionTest {
     private val valueX = (0..10).random()
     private val valueY = (0..10).random()
-    private val scaleX = (0..10).random()
-    private val scaleY = (0..10).random()
-    private val offsetX = (0..10).random()
-    private val offsetY = (0..10).random()
+    private val scaleX = (0..10).random().toFloat()
+    private val scaleY = (0..10).random().toFloat()
+    private val offsetX = (0..10).random().toFloat()
+    private val offsetY = (0..10).random().toFloat()
 
     private fun getOffset() = Offset(valueX.toFloat(), valueY.toFloat())
 

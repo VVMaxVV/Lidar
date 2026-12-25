@@ -1,6 +1,6 @@
 package viewModel
 
-import androidx.compose.ui.geometry.Offset
+import model.Line
 import model.LineByOffset
 import model.Point
 import model.Position
@@ -19,7 +19,7 @@ internal data class SimulatorState(
     /** Displayed rays, sensor coordinates. */
     val sensorRays: List<Ray> = emptyList(),
     /** Detected obstacle segments, sensor coordinates. */
-    val detections: List<Pair<Offset, Offset>> = emptyList(),
+    val detections: List<Line> = emptyList(),
     val config: RayTracingConfiguration? = null,
     val visibleRange: Float? = null,
     val isTrajectoryVisible: Boolean = true,

@@ -24,11 +24,11 @@ class AlgorithmBenchmark {
         val path = koin.get<PathRepository>()
         koin.get<ObstaclesRepository>().setLocationSample(LocationSample.ThirdSample)
         runBlocking {
-            lidar.setupConfiguration(RayTracingConfiguration(17, 48, 50))
+            lidar.setupConfiguration(RayTracingConfiguration(17, 48.0, 50.0))
             var angle = 0
             measure("scan", warmup = 5_000, iterations = 20_000) {
                 angle = (angle + 5) % 360
-                positions.setCurrentPosition(Position(Point(0f, 0f), TiltAngle(angle)))
+                positions.setCurrentPosition(Position(Point(0, 0), TiltAngle.ofDegrees(angle.toDouble())))
             }
             path.clearMemorySpace()
             // A wall between start and goal, so that A* has to go around it.

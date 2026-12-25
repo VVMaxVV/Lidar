@@ -4,7 +4,6 @@ import factory.ObstaclesFactory
 import factory.PathFactory
 import factory.RaysFactory
 import kotlinx.coroutines.runBlocking
-import mapper.OffsetMapper
 import mapper.PointMapper
 import model.Line
 import model.Point
@@ -21,21 +20,20 @@ internal class LidarDataRepositoryImplTest {
     // A wall ahead that only the rays with a negative x can reach
     private val walls = object : ObstaclesRepository {
         override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) =
-            listOf(Line(Point(-30f, 10f), Point(-0.5f, 10f)))
+            listOf(Line(Point(-30, 10), Point(-0.5, 10.0)))
         override fun setLocationSample(locationSample: LocationSample) = Unit
     }
     private val repository = LidarDataRepositoryImpl(
         walls,
         RaysFactory(),
         PointMapper(),
-        OffsetMapper(),
         PathRepositoryImpl(PathFactory()),
     )
 
     private fun measuredAngles(sectors: Int): List<Double> = runBlocking {
-        repository.setupConfiguration(RayTracingConfiguration(sectors + 1, 48, 50))
-        repository.setCurrentPosition(Position(Point(0f, 0f), TiltAngle(0)))
-        repository.getRays().value.map { Math.toDegrees(atan2(it.end.y.toDouble(), it.end.x.toDouble())) - 90 }
+        repository.setupConfiguration(RayTracingConfiguration(sectors + 1, 48.0, 50.0))
+        repository.setCurrentPosition(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        repository.getRays().value.map { Math.toDegrees(atan2(it.end.y, it.end.x)) - 90 }
     }
 
     @Test
@@ -53,9 +51,9 @@ internal class LidarDataRepositoryImplTest {
 
     @Test
     fun `GIVEN rays that miss WHEN scanning THEN each ray keeps its own place in the list`() = runBlocking {
-        repository.setupConfiguration(RayTracingConfiguration(5, 48, 50))
+        repository.setupConfiguration(RayTracingConfiguration(5, 48.0, 50.0))
 
-        repository.setCurrentPosition(Position(Point(0f, 0f), TiltAngle(0)))
+        repository.setCurrentPosition(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
 
         val hits = repository.getDistanceToObstaclesCollision().value.map {
             it is DistanceToCollision.WithinMeasurement
@@ -70,13 +68,12 @@ internal class LidarDataRepositoryImplTest {
             ObstaclesRepositoryImpl(ObstaclesFactory()),
             RaysFactory(),
             PointMapper(),
-            OffsetMapper(),
             PathRepositoryImpl(PathFactory()),
         )
-        repository.setupConfiguration(RayTracingConfiguration(33, 160, 30))
+        repository.setupConfiguration(RayTracingConfiguration(33, 160.0, 30.0))
 
-        repository.setCurrentPosition(Position(Point(0f, -9f), TiltAngle(40)))
+        repository.setCurrentPosition(Position(Point(0, -9), TiltAngle.ofDegrees(40.0)))
 
-        assertEquals(6, repository.getPointsInterception().count { it.y.toFloat() > 19.9f })
+        assertEquals(6, repository.getPointsInterception().count { it.y > 19.9 })
     }
 }

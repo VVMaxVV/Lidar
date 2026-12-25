@@ -3,6 +3,7 @@ package repository
 import factory.PathFactory
 import kotlinx.coroutines.runBlocking
 import model.Point
+import model.TiltAngle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,5 +47,22 @@ internal class PathRepositoryImplTest {
 
         assertEquals(Point(0.0, 0.0), path.first())
         assertEquals(3, path.size)
+    }
+
+    @Test
+    fun `GIVEN unit steps in turned directions THEN the robot is in the cell of the ideal position`() = runBlocking {
+        // Halves are the worst case: the smallest error moves them to another cell
+        for (startX in listOf(0.0, 0.5, -0.5)) {
+            var point = Point(startX, 0.5)
+            var heading = TiltAngle.ofDegrees(0.0)
+            val ideal = point
+            repeat(20) {
+                repeat(4) {
+                    repeat(7) { point = point.atDistance(1.0, 90 + heading.degrees) }
+                    repeat(18) { heading = heading.rotatedBy(5.0) }
+                }
+                assertEquals(repository.getPath(ideal, ideal), repository.getPath(point, point))
+            }
+        }
     }
 }

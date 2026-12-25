@@ -1,53 +1,30 @@
 package mapper
 
-import androidx.compose.ui.geometry.Offset
+import model.Line
+import model.Point
 import model.RayTracingConfiguration
 import model.sealedClass.DistanceToCollision
-import util.compareTo
-import util.div
-import util.getX
-import util.getY
 
 internal class DistanceToCollisionMapper {
-    fun toOffsetsOnView(
+    /** One segment across its sector for every obstacle within [maxLengthVisibility]. */
+    fun toLinesOnView(
         distanceToCollisionList: List<DistanceToCollision>,
-        maxLengthVisibility: Number,
+        maxLengthVisibility: Double,
         rayTracingConfiguration: RayTracingConfiguration,
-    ): List<Pair<Offset, Offset>> {
-        val offsetList = mutableListOf<Pair<Offset, Offset>>()
-        val startDestinationDegree =
-            rayTracingConfiguration.horizontalFov / 2
-        val degreeDivision = rayTracingConfiguration.horizontalFov / (rayTracingConfiguration.numbersOfRay - 1)
-        distanceToCollisionList.mapIndexed { index, distance ->
-            (distance as? DistanceToCollision.WithinMeasurement)?.also {
-                if (it.distance < maxLengthVisibility) {
-                    offsetList.add(
-                        Pair(
-                            Offset(
-                                getX(
-                                    it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision,
-                                ),
-                                getY(
-                                    it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index + degreeDivision,
-                                ),
-                            ),
-                            Offset(
-                                getX(
-                                    it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index,
-                                ),
-                                getY(
-                                    it.distance,
-                                    (90 - startDestinationDegree) + degreeDivision * index,
-                                ),
-                            ),
-                        ),
+    ): List<Line> {
+        val sensor = Point(0, 0)
+        val firstBorder = 90 - rayTracingConfiguration.horizontalFov / 2
+        val sectorAngle = rayTracingConfiguration.horizontalFov / (rayTracingConfiguration.numbersOfRay - 1)
+        return distanceToCollisionList.mapIndexedNotNull { index, measured ->
+            (measured as? DistanceToCollision.WithinMeasurement)
+                ?.distance
+                ?.takeIf { it < maxLengthVisibility }
+                ?.let {
+                    Line(
+                        sensor.atDistance(it, firstBorder + sectorAngle * (index + 1)),
+                        sensor.atDistance(it, firstBorder + sectorAngle * index),
                     )
                 }
-            }
         }
-        return offsetList
     }
 }

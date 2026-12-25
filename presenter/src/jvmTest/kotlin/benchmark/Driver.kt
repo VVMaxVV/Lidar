@@ -12,7 +12,7 @@ class Driver(private val app: App) {
     private val viewModel: SimulatorViewModel = get(SimulatorViewModel::class.java)
 
     fun setup() {
-        viewModel.setupConfiguration(16, 48, 50, 45)
+        viewModel.setupConfiguration(16, 48.0, 50.0, 45.0)
         app.settle()
         viewModel.setLocation(LocationSample.ThirdSample)
         app.settle()

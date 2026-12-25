@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import model.GridSpace
 import model.Point
+import util.COORDINATE_TOLERANCE
 import kotlin.math.roundToInt
 
 private data class Cell(val x: Int, val y: Int)
@@ -45,7 +46,7 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) :
                 start = Point(from.x - minX, from.y - minY),
                 goal = Point(to.x - minX, to.y - minY),
                 space = GridSpace(grid),
-            ).map { Point((it.x.toInt() + minX).toDouble(), (it.y.toInt() + minY).toDouble()) }
+            ).map { it.movedBy(minX.toDouble(), minY.toDouble()) }
         }
     }
 
@@ -64,5 +65,7 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) :
     override fun getGoalPoint(): StateFlow<Point?> = goalPoint
 
     /** The nearest grid cell. Obstacles and the search must round the same way. */
-    private fun toCell(point: Point) = Cell(point.x.toFloat().roundToInt(), point.y.toFloat().roundToInt())
+    private fun toCell(point: Point) = Cell(toIndex(point.x), toIndex(point.y))
+
+    private fun toIndex(coordinate: Double) = (coordinate + COORDINATE_TOLERANCE).roundToInt()
 }

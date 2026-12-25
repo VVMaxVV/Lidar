@@ -112,7 +112,12 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
             }
         }
         Button(onClick = {
-            viewModel.setupConfiguration(numberOfRays.toInt(), fovCounter, measuredRayLength, visibleRayLength)
+            viewModel.setupConfiguration(
+                numberOfRays.toInt(),
+                fovCounter.toDouble(),
+                measuredRayLength.toDouble(),
+                visibleRayLength.toDouble(),
+            )
         }) {
             Text(text = "Set config", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }

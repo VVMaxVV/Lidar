@@ -2,6 +2,6 @@ package util
 
 import androidx.compose.ui.geometry.Offset
 
-fun Offset.scale(scaleX: Number = 1, scaleY: Number = 1) = Offset(this.x * scaleX, this.y * scaleY)
+fun Offset.scale(scaleX: Float = 1f, scaleY: Float = 1f) = Offset(x * scaleX, y * scaleY)
 
-fun Offset.move(offsetX: Number = 0, offsetY: Number = 0) = Offset(this.x + offsetX, this.y + offsetY)
+fun Offset.move(offsetX: Float = 0f, offsetY: Float = 0f) = Offset(x + offsetX, y + offsetY)

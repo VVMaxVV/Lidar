@@ -10,7 +10,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
-import model.Point
 import util.Viewport
 import viewModel.SimulatorState
 
@@ -36,8 +35,6 @@ internal fun MiniMap(state: SimulatorState, modifier: Modifier = Modifier) {
         state.position?.let { drawMarker(viewport.toScreen(it.currentCoordinates), Color.Green) }
     }
 }
-
-private fun Viewport.toScreen(point: Point) = toScreen(Offset(point.x.toFloat(), point.y.toFloat()))
 
 private fun DrawScope.drawMarker(center: Offset, color: Color) =
     drawCircle(color, radius = 3.dp.toPx(), center = center)

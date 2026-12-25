@@ -9,10 +9,10 @@ private const val SAME_POINT = 1e-9
 data class Line(val startPoint: Point, val endPoint: Point) {
     /** Chunks the line goes through, in order from [startPoint] to [endPoint]. */
     fun getListChunksForLine(): List<Chunk> {
-        val startX = startPoint.x.toDouble()
-        val startY = startPoint.y.toDouble()
-        val dx = endPoint.x.toDouble() - startX
-        val dy = endPoint.y.toDouble() - startY
+        val startX = startPoint.x
+        val startY = startPoint.y
+        val dx = endPoint.x - startX
+        val dy = endPoint.y - startY
 
         // The line is cut at every chunk border; each piece lies inside one chunk.
         val cuts = (listOf(0.0, 1.0) + borderCrossings(startX, dx) + borderCrossings(startY, dy)).sorted()

@@ -1,7 +1,7 @@
 package model
 
-class Position(val currentCoordinates: Point, val currentTiltAngle: TiltAngle) {
-    fun rotateOnXPlane(angle: Float): Position = Position(currentCoordinates, currentTiltAngle.rotateOnXPlane(angle))
+data class Position(val currentCoordinates: Point, val currentTiltAngle: TiltAngle) {
+    fun rotatedBy(degrees: Double) = copy(currentTiltAngle = currentTiltAngle.rotatedBy(degrees))
 
-    fun setCoordinate(point: Point): Position = Position(point.copy(), currentTiltAngle)
+    fun movedTo(point: Point) = copy(currentCoordinates = point)
 }

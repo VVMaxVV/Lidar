@@ -2,7 +2,6 @@ package mapper
 
 import model.AABBBox
 import model.Point
-import util.compareTo
 
 internal class PointMapper {
     fun getAABBBox(points: List<Point>): AABBBox? {

@@ -1,6 +1,5 @@
 package viewModel
 
-import androidx.compose.ui.geometry.Offset
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
+import model.Line
 import model.LineByOffset
 import model.Point
 import model.Position
@@ -43,7 +43,7 @@ import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupRayTracingConfigurationUseCase
 
-private const val MINI_MAP_RANGE = 50
+private const val MINI_MAP_RANGE = 50.0
 
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
@@ -61,7 +61,7 @@ private data class View(val config: RayTracingConfiguration?, val visibleRange: 
 /** A view together with the displayed rays built for it. */
 private data class Sensor(val view: View, val rays: List<Ray>)
 
-private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Pair<Offset, Offset>>)
+private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
 
 /** A position together with the walls around it. */
 private data class Surroundings(val location: Int, val position: Position?, val walls: List<LineByOffset>)
@@ -113,7 +113,7 @@ internal class SimulatorViewModel(
             val rays = if (config == null || range == null) {
                 emptyList()
             } else {
-                getUiRaysUseCase.execute(RayTracingConfiguration(config.numbersOfRay, config.horizontalFov, range))
+                getUiRaysUseCase.execute(config.copy(maxLength = range.toDouble()))
             }
             Sensor(view, rays)
         }
@@ -127,7 +127,7 @@ internal class SimulatorViewModel(
         val detections = if (config == null || range == null) {
             emptyList()
         } else {
-            distanceToCollisionMapper.toOffsetsOnView(distances, range, config)
+            distanceToCollisionMapper.toLinesOnView(distances, range.toDouble(), config)
         }
         Scan(sensor, rays, detections)
     }
@@ -159,7 +159,7 @@ internal class SimulatorViewModel(
         scope.launch { setCurrentPositionUseCase.execute(startPosition()) }
     }
 
-    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Number, measuredRange: Number, visibleRange: Number) {
+    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
         scope.launch {
             val config = RayTracingConfiguration(numberOfSectors + 1, horizontalFov, measuredRange)
             setupRayTracingConfigurationUseCase.execute(config)
@@ -230,5 +230,5 @@ internal class SimulatorViewModel(
         settings.update { it.copy(message = Message(++messageId, text)) }
     }
 
-    private fun startPosition() = Position(Point(0f, 0f), TiltAngle(0))
+    private fun startPosition() = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
 }
