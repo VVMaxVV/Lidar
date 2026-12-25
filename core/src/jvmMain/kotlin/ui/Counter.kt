@@ -21,13 +21,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import util.compareTo
-import util.minus
-import util.plus
 import java.util.Locale
 
 private const val BORDER_WIDTH = 1
@@ -48,18 +46,31 @@ fun Counter(
     onValueChanged: (Number) -> Unit
 ) {
     var count by rememberSaveable { mutableStateOf(numberFormat.format(startValue.toDouble())) }
+    // The last valid value, already within the limits.
+    var value by rememberSaveable { mutableStateOf(startValue.toDouble()) }
     var isError by rememberSaveable { mutableStateOf(false) }
+
+    fun accept(number: Double) {
+        value = number.coerceIn(minValue.toDouble(), maxValue.toDouble())
+        onValueChanged(numberFormat.toNumber(numberFormat.format(value)))
+    }
+
+    fun showValue() {
+        count = numberFormat.format(value)
+        isError = false
+    }
+
+    fun change(delta: Double) {
+        accept(value + delta)
+        showValue()
+    }
 
     Row(
         modifier = modifier.border(BorderStroke(BORDER_WIDTH.dp, borderColor), RoundedCornerShape(ROUNDED_CORNER.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
-            onClick = {
-                count = numberFormat.format(
-                    (count.toDouble() - step).coerceAtLeast(minValue.toFloat()).also(onValueChanged)
-                )
-            },
+            onClick = { change(-step.toDouble()) },
             modifier = Modifier.weight(1f / 4)
         ) {
             Icon(Icons.Filled.Remove, contentDescription = "Decrement")
@@ -68,6 +79,7 @@ fun Counter(
         TextField(
             value = count,
             modifier = Modifier
+                .onFocusChanged { if (!it.isFocused) showValue() }
                 .border(TEXT_FIELD_BORDER_WIDTH.dp, borderColor)
                 .padding(vertical = TEXT_FIELD_VERTICAL_PADDING.dp)
                 .weight(1f / 4),
@@ -83,27 +95,17 @@ fun Counter(
                 errorIndicatorColor = Color.Red
             ),
             isError = isError,
+            // The text is left as typed: "4" may be the beginning of "48".
             onValueChange = { newValue ->
-                try {
-                    count = newValue
-                    isError = false
-                    when {
-                        newValue.toDouble() < minValue -> count = numberFormat.format(minValue.toDouble())
-                        newValue.toDouble() > maxValue -> count = numberFormat.format(maxValue.toDouble())
-                    }
-                    onValueChanged(numberFormat.toNumber(count))
-                } catch (e: NumberFormatException) {
-                    isError = true
-                }
+                count = newValue
+                val number = parseNumber(newValue, numberFormat)
+                isError = number == null || number !in minValue.toDouble()..maxValue.toDouble()
+                number?.let(::accept)
             }
         )
 
         IconButton(
-            onClick = {
-                count = numberFormat.format(
-                    (count.toDouble() + step).coerceAtMost(maxValue.toFloat()).also(onValueChanged)
-                )
-            },
+            onClick = { change(step.toDouble()) },
             modifier = Modifier.weight(1f / 4)
         ) {
             Icon(Icons.Filled.Add, contentDescription = "Increment")

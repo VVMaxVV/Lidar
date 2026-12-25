@@ -25,6 +25,8 @@ kotlin {
         }
         val jvmTest by getting {
             dependencies {
+                implementation(compose.desktop.uiTestJUnit4)
+                implementation(compose.desktop.currentOs)
                 api("junit:junit:4.13.2")
                 api("io.mockk:mockk:1.14.13")
             }
