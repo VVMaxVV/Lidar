@@ -84,6 +84,9 @@ internal class PathRepositoryImpl(
         return if (path.isEmpty() || path.last() == goal) path else path + goal
     }
 
+    override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) =
+        nearestFreeCell(start, isReachable)?.centre
+
     override suspend fun addObstacle(list: List<Point>) {
         list.forEach { point ->
             val known = obstacles.getOrPut(toCell(point)) { mutableListOf() }

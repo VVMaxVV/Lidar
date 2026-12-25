@@ -25,6 +25,7 @@ internal class SetSampleLocationTest {
     private val known = mutableListOf<Point>()
     private val paths = object : PathRepository {
         override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) = emptyList<Point>()
+        override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) = start
         override fun isWayClear(from: Point, to: Point) = true
         override fun getClearance(from: Point, to: Point) = Double.POSITIVE_INFINITY
         override suspend fun addObstacle(list: List<Point>) {

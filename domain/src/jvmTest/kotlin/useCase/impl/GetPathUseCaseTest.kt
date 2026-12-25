@@ -1,13 +1,16 @@
 package useCase.impl
 
 import kotlinx.coroutines.test.runTest
+import model.Line
 import model.Point
 import model.Position
 import model.TiltAngle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import repository.PathRepository
 import service.CollisionDetector
+import kotlin.math.roundToInt
 
 internal class GetPathUseCaseTest {
     private val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
@@ -20,6 +23,30 @@ internal class GetPathUseCaseTest {
         },
         CollisionDetector(FakeWalls()),
     )
+
+    /** The robot beside the wall at x = 0.45 finds no path from where it stands. */
+    private fun escapingUseCase(searches: MutableList<Point>, isFound: (Point) -> Boolean) = GetPathUseCaseImpl(
+        object : PathRepository by EmptyMap() {
+            override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) =
+                Point(start.x.roundToInt(), start.y.roundToInt())
+
+            override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
+                searches.add(start.currentCoordinates)
+                return if (isFound(start.currentCoordinates)) listOf(goal) else emptyList()
+            }
+        },
+        CollisionDetector(FakeWalls(listOf(Line(Point(0.45, -5.0), Point(0.45, 5.0))))),
+    )
+
+    @Test
+    fun `GIVEN goal that cannot be reached THEN every start cell is searched once`() = runTest {
+        val searches = mutableListOf<Point>()
+
+        assertTrue(escapingUseCase(searches) { false }.execute(start, Point(-9, 0)).isEmpty())
+
+        // The cell of the start and those to the left, above and below
+        assertEquals("$searches", 4, searches.size)
+    }
 
     @Test
     fun `GIVEN clear map THEN the path goes straight to the goal`() = runTest {

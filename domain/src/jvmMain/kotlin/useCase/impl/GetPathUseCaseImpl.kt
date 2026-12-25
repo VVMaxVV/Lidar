@@ -15,7 +15,8 @@ internal class GetPathUseCaseImpl(
     private val collisionDetector: CollisionDetector,
 ) : GetPathUseCase {
     override suspend fun execute(start: Position, goal: Point): List<Point> {
-        findPath(start, goal).ifEmpty { null }?.let { return it }
+        val tried = mutableSetOf<Point>()
+        findPath(start, goal, tried).ifEmpty { null }?.let { return it }
         // Beside the end of a wall every cell can be out of reach, so the robot first makes room for itself.
         return ESCAPE_DISTANCES.asSequence()
             .flatMap { distance ->
@@ -23,15 +24,19 @@ internal class GetPathUseCaseImpl(
             }
             .filter { collisionDetector.isWayFree(start.currentCoordinates, it) }
             .firstNotNullOfOrNull { escape ->
-                findPath(start.movedTo(escape), goal).ifEmpty { null }?.let { listOf(escape) + it }
+                findPath(start.movedTo(escape), goal, tried).ifEmpty { null }?.let { listOf(escape) + it }
             }
             .orEmpty()
     }
 
-    private suspend fun findPath(start: Position, goal: Point): List<Point> {
+    /** @param tried where the searches have begun: another one from there would find nothing either */
+    private suspend fun findPath(start: Position, goal: Point, tried: MutableSet<Point>): List<Point> {
         val from = start.currentCoordinates
         // The map does not tell on which side of a wall the robot is, so only this first way uses the real walls.
-        return smooth(from, pathRepository.getPath(start, goal) { collisionDetector.isWayFree(from, it) })
+        val isReachable = { point: Point -> collisionDetector.isWayFree(from, point) }
+        val first = pathRepository.getStartPoint(from, isReachable)
+        if (first == null || !tried.add(first)) return emptyList()
+        return smooth(from, pathRepository.getPath(start, goal, isReachable))
     }
 
     /** Leaves out every point that the robot can pass by on a clear straight way. */
