@@ -14,6 +14,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import model.Ray
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.runningFold
+import model.LineByOffset
 import mapper.DistanceToCollisionMapper
 import model.Point
 import model.Position
@@ -44,8 +51,20 @@ private data class UiSettings(
     val visibleRange: Float? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val message: Message? = null
+    val message: Message? = null,
+    /** Grows with every location switch, so that walls are read again even at the same position. */
+    val location: Int = 0
 )
+
+private data class View(val config: RayTracingConfiguration?, val visibleRange: Float?)
+
+/** A view together with the displayed rays built for it. */
+private data class Sensor(val view: View, val rays: List<Ray>)
+
+private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Pair<Offset, Offset>>)
+
+/** A position together with the walls around it. */
+private data class Surroundings(val location: Int, val position: Position?, val walls: List<LineByOffset>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SimulatorViewModel(
@@ -71,38 +90,65 @@ internal class SimulatorViewModel(
     private var moveToGoalJob: Job? = null
     private var messageId = 0L
 
+    // Each derived value is recalculated only when its own inputs change. Values that are drawn
+    // together travel together, so the state never mixes new settings with old rays or walls.
+    private val surroundings = combine(
+        settings.map { it.location }.distinctUntilChanged(),
+        getCurrentPositionUseCase.execute()
+    ) { location, position -> location to position }
+        .runningFold(null as Surroundings?) { previous, (location, position) ->
+            val moved = previous == null ||
+                previous.location != location ||
+                previous.position?.currentCoordinates != position?.currentCoordinates
+            val walls = if (moved) getObstaclesAroundUseCase.execute(MINI_MAP_RANGE) else previous!!.walls
+            Surroundings(location, position, walls)
+        }
+        .filterNotNull()
+
+    private val sensor = settings
+        .map { View(it.config, it.visibleRange) }
+        .distinctUntilChanged()
+        .map { view ->
+            val (config, range) = view
+            val rays = if (config == null || range == null) {
+                emptyList()
+            } else {
+                getUiRaysUseCase.execute(RayTracingConfiguration(config.numbersOfRay, config.horizontalFov, range))
+            }
+            Sensor(view, rays)
+        }
+
     private val scan = combine(
         getRaysOnPlaneUseCase.execute(),
-        getDistanceToCollisionUseCase.execute()
-    ) { rays, distances -> rays to distances }
+        getDistanceToCollisionUseCase.execute(),
+        sensor
+    ) { rays, distances, sensor ->
+        val (config, range) = sensor.view
+        val detections = if (config == null || range == null) {
+            emptyList()
+        } else {
+            distanceToCollisionMapper.toOffsetsOnView(distances, range, config)
+        }
+        Scan(sensor, rays, detections)
+    }
 
     val state: StateFlow<SimulatorState> = combine(
         settings,
-        getCurrentPositionUseCase.execute(),
+        surroundings,
         getGoalPointUseCase.execute(),
         getTrajectoryUseCase.execute(),
         scan
-    ) { ui, position, goal, trajectory, (worldRays, distances) ->
-        val config = ui.config
-        val range = ui.visibleRange
+    ) { ui, surroundings, goal, trajectory, scan ->
         SimulatorState(
-            position = position,
+            position = surroundings.position,
             goal = goal,
             trajectory = trajectory,
-            walls = getObstaclesAroundUseCase.execute(MINI_MAP_RANGE),
-            worldRays = worldRays,
-            sensorRays = if (config != null && range != null) {
-                getUiRaysUseCase.execute(RayTracingConfiguration(config.numbersOfRay, config.horizontalFov, range))
-            } else {
-                emptyList()
-            },
-            detections = if (config != null && range != null) {
-                distanceToCollisionMapper.toOffsetsOnView(distances, range, config)
-            } else {
-                emptyList()
-            },
-            config = config,
-            visibleRange = range,
+            walls = surroundings.walls,
+            worldRays = scan.worldRays,
+            sensorRays = scan.sensor.rays,
+            detections = scan.detections,
+            config = scan.sensor.view.config,
+            visibleRange = scan.sensor.view.visibleRange,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
             message = ui.message
@@ -132,6 +178,7 @@ internal class SimulatorViewModel(
             stopMoving()
             setSampleLocationUseCase.execute(sample)
             setCurrentPositionUseCase.execute(startPosition())
+            settings.update { it.copy(location = it.location + 1) }
         }
     }
 
