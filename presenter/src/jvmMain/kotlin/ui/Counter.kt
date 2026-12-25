@@ -32,6 +32,10 @@ private const val BORDER_WIDTH = 1
 private const val TEXT_FIELD_BORDER_WIDTH = 1
 private const val ROUNDED_CORNER = 16
 private const val TEXT_FIELD_VERTICAL_PADDING = 4
+
+// The text field is wider than the buttons: it has to show values like 150.00
+private const val BUTTON_WEIGHT = 1f
+private const val TEXT_FIELD_WEIGHT = 1.5f
 private val borderColor = Color.Black
 
 @Composable
@@ -71,7 +75,7 @@ internal fun Counter(
     ) {
         IconButton(
             onClick = { change(-step.toDouble()) },
-            modifier = Modifier.weight(1f / 4),
+            modifier = Modifier.weight(BUTTON_WEIGHT),
         ) {
             Icon(Icons.Filled.Remove, contentDescription = "Decrement")
         }
@@ -82,7 +86,7 @@ internal fun Counter(
                 .onFocusChanged { if (!it.isFocused) showValue() }
                 .border(TEXT_FIELD_BORDER_WIDTH.dp, borderColor)
                 .padding(vertical = TEXT_FIELD_VERTICAL_PADDING.dp)
-                .weight(1f / 4),
+                .weight(TEXT_FIELD_WEIGHT),
             keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
             textStyle = textStyle,
             singleLine = true,
@@ -106,7 +110,7 @@ internal fun Counter(
 
         IconButton(
             onClick = { change(step.toDouble()) },
-            modifier = Modifier.weight(1f / 4),
+            modifier = Modifier.weight(BUTTON_WEIGHT),
         ) {
             Icon(Icons.Filled.Add, contentDescription = "Increment")
         }
