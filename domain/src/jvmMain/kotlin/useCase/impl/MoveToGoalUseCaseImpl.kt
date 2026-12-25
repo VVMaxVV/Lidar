@@ -11,6 +11,7 @@ import useCase.GetPathUseCase
 import useCase.IsMovePossibleUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import useCase.SetCurrentPositionUseCase
 import util.COORDINATE_TOLERANCE
 import kotlin.math.abs
 
@@ -24,6 +25,7 @@ internal class MoveToGoalUseCaseImpl(
     private val getPathUseCase: GetPathUseCase,
     private val goalPointRepository: GoalPointRepository,
     private val isMovePossibleUseCase: IsMovePossibleUseCase,
+    private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val moveUseCase: MoveUseCase,
 ) : MoveToGoalUseCase {
     override suspend fun execute() {
@@ -59,7 +61,7 @@ internal class MoveToGoalUseCaseImpl(
             // Shortest signed turn, in -180..180
             val turn = ((target - heading) % 360 + 540) % 360 - 180
             if (abs(turn) < ANGLE_TOLERANCE) return
-            currentPositionRepository.setCurrentPosition(
+            setCurrentPositionUseCase.execute(
                 position.rotatedBy(turn.coerceIn(-ROTATION_STEP, ROTATION_STEP)),
             )
             delay(STEP_DELAY_MS)

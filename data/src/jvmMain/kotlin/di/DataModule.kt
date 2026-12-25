@@ -6,6 +6,5 @@ val dataModule = module {
     includes(
         factoryModule,
         repositoryModule,
-        mapperDataModule,
     )
 }

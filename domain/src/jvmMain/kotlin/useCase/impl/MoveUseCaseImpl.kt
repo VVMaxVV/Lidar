@@ -7,6 +7,7 @@ import repository.CurrentPositionRepository
 import repository.TrajectoryRepository
 import useCase.IsMovePossibleUseCase
 import useCase.MoveUseCase
+import useCase.SetCurrentPositionUseCase
 
 private const val STEP = 1.0
 private const val ROTATION_STEP = 5.0
@@ -14,6 +15,7 @@ private const val ROTATION_STEP = 5.0
 internal class MoveUseCaseImpl(
     private val currentPositionRepository: CurrentPositionRepository,
     private val isMovePossibleUseCase: IsMovePossibleUseCase,
+    private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val trajectoryRepository: TrajectoryRepository,
 ) : MoveUseCase {
     override suspend fun execute(movements: Movements) {
@@ -34,12 +36,12 @@ internal class MoveUseCaseImpl(
     private suspend fun step(position: Position, distance: Double, direction: Double) {
         val destination = position.currentCoordinates.atDistance(distance, direction)
         if (isMovePossibleUseCase.execute(destination)) {
-            currentPositionRepository.setCurrentPosition(position.movedTo(destination))
+            setCurrentPositionUseCase.execute(position.movedTo(destination))
         }
     }
 
     private suspend fun rotate(position: Position, degrees: Double) =
-        currentPositionRepository.setCurrentPosition(position.rotatedBy(degrees))
+        setCurrentPositionUseCase.execute(position.rotatedBy(degrees))
 
     private fun currentPosition() =
         currentPositionRepository.getCurrentPosition().value ?: throw CurrentPositionNotDefinedException()

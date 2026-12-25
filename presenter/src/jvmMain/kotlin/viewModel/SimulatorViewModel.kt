@@ -29,10 +29,9 @@ import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
 import useCase.GetCurrentPositionUseCase
-import useCase.GetDistanceToCollisionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetObstaclesAroundUseCase
-import useCase.GetRaysOnPlaneUseCase
+import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
@@ -77,8 +76,7 @@ internal class SimulatorViewModel(
     getCurrentPositionUseCase: GetCurrentPositionUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
-    getRaysOnPlaneUseCase: GetRaysOnPlaneUseCase,
-    getDistanceToCollisionUseCase: GetDistanceToCollisionUseCase,
+    getScanResultUseCase: GetScanResultUseCase,
 ) {
     // All commands run one at a time, so the repositories are never changed from two threads.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
@@ -106,13 +104,9 @@ internal class SimulatorViewModel(
         .distinctUntilChanged()
         .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
 
-    private val scan = combine(
-        getRaysOnPlaneUseCase.execute(),
-        getDistanceToCollisionUseCase.execute(),
-        sensor,
-    ) { rays, distances, sensor ->
-        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(distances, it) }.orEmpty()
-        Scan(sensor, rays, detections)
+    private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
+        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
+        Scan(sensor, result.rays, detections)
     }
 
     val state: StateFlow<SimulatorState> = combine(

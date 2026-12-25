@@ -8,7 +8,7 @@ internal val viewModelModule = module {
     single { MainWindow() }
     single {
         SimulatorViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(),
             get(), get(), get(), get(), get(), get(), get(),
         )
     }

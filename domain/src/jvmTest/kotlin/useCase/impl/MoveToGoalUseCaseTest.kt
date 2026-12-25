@@ -15,11 +15,16 @@ import repository.GoalPointRepository
 import useCase.GetPathUseCase
 import useCase.IsMovePossibleUseCase
 import useCase.MoveUseCase
+import useCase.SetCurrentPositionUseCase
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal class MoveToGoalUseCaseTest {
+    private fun setPositionIn(positions: CurrentPositionRepository) = object : SetCurrentPositionUseCase {
+        override suspend fun execute(currentPosition: Position) = positions.setCurrentPosition(currentPosition)
+    }
+
     @Test
     fun `GIVEN position WHEN rotated THEN the old position is not changed`() {
         val position = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
@@ -35,7 +40,7 @@ internal class MoveToGoalUseCaseTest {
     fun `GIVEN fractional position near the goal THEN it turns towards the next path point`() {
         val positions = object : CurrentPositionRepository {
             val state = MutableStateFlow<Position?>(Position(Point(-4.35, 1.97), TiltAngle.ofDegrees(90.0)))
-            override suspend fun setCurrentPosition(position: Position) {
+            override fun setCurrentPosition(position: Position) {
                 state.value = position
             }
             override fun getCurrentPosition() = state
@@ -74,7 +79,7 @@ internal class MoveToGoalUseCaseTest {
 
         runBlocking {
             withTimeout(10_000) {
-                MoveToGoalUseCaseImpl(positions, path, goals, canMove, move).execute()
+                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), move).execute()
             }
         }
 
@@ -85,7 +90,7 @@ internal class MoveToGoalUseCaseTest {
     fun `GIVEN heading not divisible by the rotation step WHEN moving to goal THEN the goal is reached`() {
         val positions = object : CurrentPositionRepository {
             val state = MutableStateFlow<Position?>(Position(Point(0, 0), TiltAngle.ofDegrees(5.0)))
-            override suspend fun setCurrentPosition(position: Position) {
+            override fun setCurrentPosition(position: Position) {
                 state.value = position
             }
             override fun getCurrentPosition() = state
@@ -113,7 +118,7 @@ internal class MoveToGoalUseCaseTest {
 
         runBlocking {
             withTimeout(10_000) {
-                MoveToGoalUseCaseImpl(positions, path, goals, canMove, move).execute()
+                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), move).execute()
             }
         }
 
