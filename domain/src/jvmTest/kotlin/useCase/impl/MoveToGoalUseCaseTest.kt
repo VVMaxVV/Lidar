@@ -6,23 +6,29 @@ import kotlinx.coroutines.withTimeout
 import model.Point
 import model.Position
 import model.TiltAngle
-import model.sealedClass.Movements
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import repository.CurrentPositionRepository
 import repository.GoalPointRepository
+import repository.TrajectoryRepository
 import useCase.GetPathUseCase
 import useCase.IsMovePossibleUseCase
-import useCase.MoveUseCase
 import useCase.SetCurrentPositionUseCase
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 internal class MoveToGoalUseCaseTest {
     private fun setPositionIn(positions: CurrentPositionRepository) = object : SetCurrentPositionUseCase {
         override suspend fun execute(currentPosition: Position) = positions.setCurrentPosition(currentPosition)
+    }
+
+    private val trajectory = object : TrajectoryRepository {
+        val state = MutableStateFlow(emptyList<Point>())
+        override fun addPoint(point: Point) {
+            state.value += point
+        }
+        override fun getTrajectory() = state
+        override fun clearTrajectory() = Unit
     }
 
     @Test
@@ -67,19 +73,10 @@ internal class MoveToGoalUseCaseTest {
         val canMove = object : IsMovePossibleUseCase {
             override suspend fun execute(destination: Point) = true
         }
-        // One step forward in the direction of the heading
-        val move = object : MoveUseCase {
-            override suspend fun execute(movements: Movements) {
-                val position = positions.state.value!!
-                val angle = Math.toRadians(90 + position.currentTiltAngle.degrees)
-                val next = position.currentCoordinates.movedBy(cos(angle), sin(angle))
-                positions.setCurrentPosition(position.movedTo(next))
-            }
-        }
 
         runBlocking {
             withTimeout(10_000) {
-                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), move).execute()
+                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), trajectory).execute()
             }
         }
 
@@ -108,17 +105,10 @@ internal class MoveToGoalUseCaseTest {
         val canMove = object : IsMovePossibleUseCase {
             override suspend fun execute(destination: Point) = true
         }
-        val move = object : MoveUseCase {
-            override suspend fun execute(movements: Movements) {
-                val position = positions.state.value!!
-                val next = position.currentCoordinates.movedBy(-1.0, 0.0)
-                positions.setCurrentPosition(position.movedTo(next))
-            }
-        }
 
         runBlocking {
             withTimeout(10_000) {
-                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), move).execute()
+                MoveToGoalUseCaseImpl(positions, path, goals, canMove, setPositionIn(positions), trajectory).execute()
             }
         }
 

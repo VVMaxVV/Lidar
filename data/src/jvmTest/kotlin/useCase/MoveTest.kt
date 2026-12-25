@@ -9,6 +9,8 @@ import model.TiltAngle
 import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.dsl.koinApplication
 
@@ -37,4 +39,26 @@ internal class MoveTest {
 
             assertEquals(Point(7, 7), position.currentCoordinates)
         }
+
+    @Test
+    fun `GIVEN way longer than any fixed zone THEN a wall far from the robot blocks it`() = runBlocking {
+        start(LocationSample.ThirdSample, Point(0, 0))
+
+        val isMovePossible = koin.get<IsMovePossibleUseCase>()
+        assertFalse(isMovePossible.execute(Point(-15, 0)))
+        assertFalse(isMovePossible.execute(Point(30, 0)))
+        assertTrue(isMovePossible.execute(Point(-9, 0)))
+    }
+
+    @Test
+    fun `GIVEN way that touches the end of a wall with the side of the robot THEN it is blocked`() = runBlocking {
+        // The end of the wall is at (6, 7)
+        start(LocationSample.ThirdSample, Point(6.3, 6.0))
+        move(Movements.MoveForward)
+        assertEquals(Point(6.3, 6.0), position.currentCoordinates)
+
+        start(LocationSample.ThirdSample, Point(6.5, 6.0))
+        move(Movements.MoveForward)
+        assertEquals(Point(6.5, 7.0), position.currentCoordinates)
+    }
 }

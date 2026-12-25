@@ -3,6 +3,7 @@ package repository
 import factory.PathFactory
 import kotlinx.coroutines.runBlocking
 import model.Point
+import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,5 +65,34 @@ internal class PathRepositoryImplTest {
                 assertEquals(repository.getPath(ideal, ideal), repository.getPath(point, point))
             }
         }
+    }
+
+    @Test
+    fun `GIVEN gap of one cell THEN widened walls do not close it`() = runBlocking {
+        repository.addObstacle((-20..20).filter { it != 3 }.map { Point(5, it) })
+
+        val path = repository.getPath(Point(0, 0), Point(10, 0))
+
+        assertTrue(Point(5, 3) in path)
+        assertEquals(17, path.size)
+    }
+
+    @Test
+    fun `GIVEN goal beside a wall but in its cell THEN the path ends at the goal itself`() = runBlocking {
+        val wall = (-20..20).map { Point(5.3, it / 4.0) }
+        repository.addObstacle(wall)
+
+        val path = repository.getPath(Point(0, 0), Point(4.7, 2.0))
+
+        // The cells of the wall have x = 5
+        assertEquals(listOf(Point(4, 2), Point(4.7, 2.0)), path.takeLast(2))
+        // The robot would touch the wall there, or stand in it
+        assertTrue(repository.getPath(Point(0, 0), Point(4.95, 2.0)).isEmpty())
+        assertTrue(repository.getPath(Point(0, 0), Point(5.3, 2.1)).isEmpty())
+    }
+
+    @Test
+    fun `GIVEN clearance of half a cell THEN the robot fits into it`() {
+        assertTrue(Robot.RADIUS < 0.5)
     }
 }

@@ -4,11 +4,11 @@ import factory.RaysFactory
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import service.CollisionDetector
 import service.LidarScanner
 import useCase.ClearTrajectoryUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
-import useCase.GetNearestObstaclesUseCase
 import useCase.GetObstaclesAroundUseCase
 import useCase.GetPathUseCase
 import useCase.GetScanResultUseCase
@@ -26,7 +26,6 @@ import useCase.impl.ClearTrajectoryUseCaseImpl
 import useCase.impl.GetCurrentPositionUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
-import useCase.impl.GetNearestObstaclesUseCaseImpl
 import useCase.impl.GetObstaclesAroundUseCaseImpl
 import useCase.impl.GetPathUseCaseImpl
 import useCase.impl.GetScanResultUseCaseImpl
@@ -43,12 +42,12 @@ import useCase.impl.SetupLidarConfigurationUseCaseImpl
 internal fun useCaseModule() = module {
     singleOf(::RaysFactory)
     singleOf(::LidarScanner)
+    singleOf(::CollisionDetector)
     singleOf(::ScanUseCaseImpl) bind ScanUseCase::class
     singleOf(::GetScanResultUseCaseImpl) bind GetScanResultUseCase::class
     singleOf(::GetLidarUiRaysUseCaseImpl) bind GetUiRaysUseCase::class
     singleOf(::SetupLidarConfigurationUseCaseImpl) bind SetupLidarConfigurationUseCase::class
     singleOf(::SetCurrentPositionUseCaseImpl) bind SetCurrentPositionUseCase::class
-    singleOf(::GetNearestObstaclesUseCaseImpl) bind GetNearestObstaclesUseCase::class
     singleOf(::GetPathUseCaseImpl) bind GetPathUseCase::class
     singleOf(::GetObstaclesAroundUseCaseImpl) bind GetObstaclesAroundUseCase::class
     singleOf(::GetCurrentPositionUseCaseImpl) bind GetCurrentPositionUseCase::class

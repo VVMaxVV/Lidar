@@ -34,6 +34,30 @@ fun getPointIntersectionOfLines(firstLine: Line, secondLine: Line): Point? =
 
 fun isLineIntersection(firstLine: Line, secondLine: Line) = getPointIntersectionOfLines(firstLine, secondLine) != null
 
+/** The shortest distance from [point] to any point of [line]. */
+fun getDistance(point: Point, line: Line): Double {
+    val dx = line.endPoint.x - line.startPoint.x
+    val dy = line.endPoint.y - line.startPoint.y
+    val lengthSquared = dx * dx + dy * dy
+    if (lengthSquared == 0.0) return point.getDistance(line.startPoint)
+
+    val along = ((point.x - line.startPoint.x) * dx + (point.y - line.startPoint.y) * dy) / lengthSquared
+    val nearest = along.coerceIn(0.0, 1.0)
+    return point.getDistance(line.startPoint.movedBy(nearest * dx, nearest * dy))
+}
+
+/** The shortest distance between two lines, zero if they meet. */
+fun getDistance(firstLine: Line, secondLine: Line): Double {
+    if (isLineIntersection(firstLine, secondLine)) return 0.0
+    // Lines that do not meet are nearest at one of the four ends
+    return minOf(
+        getDistance(firstLine.startPoint, secondLine),
+        getDistance(firstLine.endPoint, secondLine),
+        getDistance(secondLine.startPoint, firstLine),
+        getDistance(secondLine.endPoint, firstLine),
+    )
+}
+
 /** Where the way from [start] to [end] first meets the wall, or null. A way along the wall meets it too. */
 private fun getIntersection(start: Point, end: Point, wallStart: Point, wallEnd: Point): Point? {
     val dx = end.x - start.x
