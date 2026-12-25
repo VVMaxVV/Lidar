@@ -1,5 +1,6 @@
 package repository
 
+import exception.GoalTooFarException
 import factory.PathFactory
 import kotlinx.coroutines.runBlocking
 import model.Point
@@ -7,6 +8,7 @@ import model.Position
 import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,13 +39,15 @@ internal class PathRepositoryImplTest {
     }
 
     @Test
-    fun `GIVEN goal too far to search THEN there is no path`() = runBlocking {
+    fun `GIVEN goal too far to search THEN it is told`() {
         listOf(
             Point(2_000_000_000, 2_000_000_000),
             Point(Int.MAX_VALUE, 0),
             Point(Int.MIN_VALUE, 0),
             Point(0, Int.MIN_VALUE),
-        ).forEach { goal -> assertTrue(getPath(Point(0, 0), goal).isEmpty()) }
+        ).forEach { goal ->
+            assertThrows(GoalTooFarException::class.java) { runBlocking { getPath(Point(0, 0), goal) } }
+        }
     }
 
     @Test

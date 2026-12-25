@@ -1,5 +1,6 @@
 package useCase
 
+import exception.GoalTooFarException
 import exception.PathNotExistException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -74,6 +75,16 @@ internal class MoveToGoalTest {
             simulator.run {
                 simulator.start(SECOND, Point(0, 0))
                 simulator.drive(Point(0, 7))
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN goal that is too far to search THEN it is told`() {
+        assertThrows(GoalTooFarException::class.java) {
+            simulator.run {
+                simulator.start(FIRST, Point(0, 0))
+                simulator.drive(Point(100_000, 100_000))
             }
         }
     }

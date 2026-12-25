@@ -10,6 +10,7 @@ interface PathRepository {
      * It starts at the centre of a free cell next to [start], where the robot has to go first.
      *
      * @param isReachable whether the robot can go from [start] straight to the point
+     * @throws exception.GoalTooFarException if the area to search is too large
      */
     suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point>
 

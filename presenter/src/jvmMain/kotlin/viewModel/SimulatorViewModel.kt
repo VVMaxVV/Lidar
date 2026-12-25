@@ -1,6 +1,7 @@
 package viewModel
 
 import exception.GoalPointNotDefinedException
+import exception.GoalTooFarException
 import exception.PathNotExistException
 import exception.RobotStuckException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -233,6 +234,8 @@ internal class SimulatorViewModel(
                 showMessage("Path to goal not exist")
             } catch (_: GoalPointNotDefinedException) {
                 showMessage("Goal point not defined")
+            } catch (_: GoalTooFarException) {
+                showMessage("Goal is too far")
             } catch (_: RobotStuckException) {
                 showMessage("Robot is stuck on the way to the goal")
             } finally {

@@ -5,6 +5,7 @@ import di.domainModule
 import di.presenterModule
 import exception.CurrentPositionNotDefinedException
 import exception.GoalPointNotDefinedException
+import exception.GoalTooFarException
 import exception.PathNotExistException
 import exception.RobotStuckException
 import kotlinx.coroutines.CancellationException
@@ -173,6 +174,7 @@ internal class SimulatorViewModelTest {
     fun `GIVEN any known failure of the autopilot THEN its message is shown`() {
         val messages = mapOf(
             GoalPointNotDefinedException() to "Goal point not defined",
+            GoalTooFarException() to "Goal is too far",
             RobotStuckException() to "Robot is stuck on the way to the goal",
         )
         messages.forEach { (failure, text) ->

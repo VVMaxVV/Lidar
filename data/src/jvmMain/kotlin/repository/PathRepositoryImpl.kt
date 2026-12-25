@@ -1,5 +1,6 @@
 package repository
 
+import exception.GoalTooFarException
 import factory.PathFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ internal class PathRepositoryImpl(
         val width = cells.maxOf { it.x } - left + 2
         val height = cells.maxOf { it.y } - bottom + 2
         if (width > PathFactory.MAX_CELLS || height > PathFactory.MAX_CELLS || width * height > PathFactory.MAX_CELLS) {
-            return emptyList()
+            throw GoalTooFarException()
         }
         val minX = left.toInt()
         val minY = bottom.toInt()
