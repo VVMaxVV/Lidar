@@ -49,8 +49,8 @@ No scans and no frames before or after.
 
 ## Run again
 
-```bash
-JAVA_HOME=<jdk 21> benchmarks/run.sh <label>
+```powershell
+python benchmarks/bench.py run <label>
 ```
 
-Results go to `benchmarks/raw/`. Only `presenter/src/jvmTest/kotlin/benchmark/Driver.kt` depends on the view models.
+See [README.md](README.md). Raw results go to `benchmarks/raw/`.
