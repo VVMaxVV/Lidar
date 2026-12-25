@@ -1,6 +1,8 @@
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import di.dataModule
@@ -9,25 +11,41 @@ import di.presenterModule
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.get
 import ui.MainWindow
-import java.awt.Dimension
-
-private const val WINDOW_WIDTH = 1280
-private const val WINDOW_HEIGHT = 720
-private const val MIN_WINDOW_WIDTH = 1024
-private const val MIN_WINDOW_HEIGHT = 640
+import java.awt.GraphicsEnvironment
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
+import kotlin.system.exitProcess
 
 fun main() {
     uploadModules()
+    val mainWindow = createMainWindow() ?: exitProcess(1)
+    val sizes = windowSizes(GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.size)
     application {
         Window(
             onCloseRequest = ::exitApplication,
-            state = rememberWindowState(width = WINDOW_WIDTH.dp, height = WINDOW_HEIGHT.dp),
+            // Centered in the usable area: a window as big as that area must start in its corner
+            state = rememberWindowState(
+                position = WindowPosition(Alignment.Center),
+                width = sizes.initial.width.dp,
+                height = sizes.initial.height.dp,
+            ),
             title = "Lidar",
         ) {
-            LaunchedEffect(Unit) { window.minimumSize = Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT) }
-            (get(MainWindow::class.java) as MainWindow).start()
+            LaunchedEffect(Unit) { window.minimumSize = sizes.minimum }
+            mainWindow.start()
         }
     }
+}
+
+// Created before the window: a failure inside it would be shown without its reason
+private fun createMainWindow(): MainWindow? = try {
+    get(MainWindow::class.java) as MainWindow
+} catch (e: Exception) {
+    e.printStackTrace()
+    SwingUtilities.invokeAndWait {
+        JOptionPane.showMessageDialog(null, rootMessage(e), "Lidar cannot start", JOptionPane.ERROR_MESSAGE)
+    }
+    null
 }
 
 private fun uploadModules() {

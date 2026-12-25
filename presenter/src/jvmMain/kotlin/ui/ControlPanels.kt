@@ -2,6 +2,7 @@ package ui
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,16 +70,30 @@ private fun CoordinateField(label: String, value: String, modifier: Modifier, on
     )
 }
 
+// Less than usual: two buttons share the width of the map, and their words must not be broken
+private val TRAJECTORY_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+
 /** Trajectory and location buttons under the mini map. */
 @Composable
 internal fun MapPanel(isTrajectoryVisible: Boolean, viewModel: SimulatorViewModel) {
     Column {
         Row {
-            Button(onClick = viewModel::toggleTrajectory, modifier = Modifier.weight(1f)) {
-                Text(if (isTrajectoryVisible) "Hide trajectory" else "Show trajectory")
+            Button(
+                onClick = viewModel::toggleTrajectory,
+                modifier = Modifier.weight(1f),
+                contentPadding = TRAJECTORY_BUTTON_PADDING,
+            ) {
+                Text(
+                    if (isTrajectoryVisible) "Hide trajectory" else "Show trajectory",
+                    textAlign = TextAlign.Center,
+                )
             }
-            Button(onClick = viewModel::clearTrajectory, modifier = Modifier.weight(1f)) {
-                Text("Clear trajectory")
+            Button(
+                onClick = viewModel::clearTrajectory,
+                modifier = Modifier.weight(1f),
+                contentPadding = TRAJECTORY_BUTTON_PADDING,
+            ) {
+                Text("Clear trajectory", textAlign = TextAlign.Center)
             }
         }
         viewModel.locations.forEach { location ->
