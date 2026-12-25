@@ -40,6 +40,7 @@ import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
+import util.consts.DefaultValues
 
 private const val MINI_MAP_RANGE = 50.0
 
@@ -136,6 +137,13 @@ internal class SimulatorViewModel(
     }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     init {
+        // The same values the parameters panel starts with.
+        setupConfiguration(
+            DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
+            DefaultValues.DEFAULT_HORIZONTAL_FOV.toDouble(),
+            DefaultValues.DEFAULT_MEASURE_RAY_LENGTH.toDouble(),
+            DefaultValues.DEFAULT_APPARENT_RAY_LENGTH.toDouble(),
+        )
         scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
