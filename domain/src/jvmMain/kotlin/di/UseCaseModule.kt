@@ -17,7 +17,7 @@ import useCase.MoveUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
-import useCase.SetupRayTracingConfigurationUseCase
+import useCase.SetupLidarConfigurationUseCase
 import useCase.impl.ClearTrajectoryUseCaseImpl
 import useCase.impl.GetCurrentPositionUseCaseImpl
 import useCase.impl.GetDistanceToCollisionUseCaseImpl
@@ -34,12 +34,12 @@ import useCase.impl.MoveUseCaseImpl
 import useCase.impl.SetCurrentPositionUseCaseImpl
 import useCase.impl.SetGoalPointUseCaseImpl
 import useCase.impl.SetSampleLocationUseCaseImpl
-import useCase.impl.SetupRayTracingConfigurationUseCaseImpl
+import useCase.impl.SetupLidarConfigurationUseCaseImpl
 
 internal val useCaseModule = module {
     single<GetUiRaysUseCase> { GetLidarUiRaysUseCaseImpl(get()) }
     single<GetDistanceToCollisionUseCase> { GetDistanceToCollisionUseCaseImpl(get()) }
-    single<SetupRayTracingConfigurationUseCase> { SetupRayTracingConfigurationUseCaseImpl(get()) }
+    single<SetupLidarConfigurationUseCase> { SetupLidarConfigurationUseCaseImpl(get()) }
     single<SetCurrentPositionUseCase> { SetCurrentPositionUseCaseImpl(get()) }
     single<GetNearestObstaclesUseCase> { GetNearestObstaclesUseCaseImpl(get()) }
     single<GetPathUseCase> { GetPathUseCaseImpl(get()) }

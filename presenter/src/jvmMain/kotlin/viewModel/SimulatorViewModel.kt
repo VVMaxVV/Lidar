@@ -19,11 +19,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
+import model.LidarConfiguration
 import model.Line
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 import model.TiltAngle
 import model.sealedClass.LocationSample
 import model.sealedClass.Movements
@@ -40,14 +40,13 @@ import useCase.MoveUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
-import useCase.SetupRayTracingConfigurationUseCase
+import useCase.SetupLidarConfigurationUseCase
 
 private const val MINI_MAP_RANGE = 50.0
 
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
-    val config: RayTracingConfiguration? = null,
-    val visibleRange: Float? = null,
+    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
     val message: Message? = null,
@@ -55,10 +54,8 @@ private data class UiSettings(
     val location: Int = 0,
 )
 
-private data class View(val config: RayTracingConfiguration?, val visibleRange: Float?)
-
 /** A view together with the displayed rays built for it. */
-private data class Sensor(val view: View, val rays: List<Ray>)
+private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
 
 private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
 
@@ -70,7 +67,7 @@ internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
     private val setSampleLocationUseCase: SetSampleLocationUseCase,
-    private val setupRayTracingConfigurationUseCase: SetupRayTracingConfigurationUseCase,
+    private val setupLidarConfigurationUseCase: SetupLidarConfigurationUseCase,
     private val moveUseCase: MoveUseCase,
     private val moveToGoalUseCase: MoveToGoalUseCase,
     private val clearTrajectoryUseCase: ClearTrajectoryUseCase,
@@ -105,29 +102,16 @@ internal class SimulatorViewModel(
         .filterNotNull()
 
     private val sensor = settings
-        .map { View(it.config, it.visibleRange) }
+        .map { it.view }
         .distinctUntilChanged()
-        .map { view ->
-            val (config, range) = view
-            val rays = if (config == null || range == null) {
-                emptyList()
-            } else {
-                getUiRaysUseCase.execute(config.copy(maxLength = range.toDouble()))
-            }
-            Sensor(view, rays)
-        }
+        .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
 
     private val scan = combine(
         getRaysOnPlaneUseCase.execute(),
         getDistanceToCollisionUseCase.execute(),
         sensor,
     ) { rays, distances, sensor ->
-        val (config, range) = sensor.view
-        val detections = if (config == null || range == null) {
-            emptyList()
-        } else {
-            distanceToCollisionMapper.toLinesOnView(distances, range.toDouble(), config)
-        }
+        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(distances, it) }.orEmpty()
         Scan(sensor, rays, detections)
     }
 
@@ -146,8 +130,7 @@ internal class SimulatorViewModel(
             worldRays = scan.worldRays,
             sensorRays = scan.sensor.rays,
             detections = scan.detections,
-            config = scan.sensor.view.config,
-            visibleRange = scan.sensor.view.visibleRange,
+            view = scan.sensor.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
             message = ui.message,
@@ -159,10 +142,18 @@ internal class SimulatorViewModel(
     }
 
     fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
+        val config: LidarConfiguration
+        val view: LidarConfiguration
+        try {
+            config = LidarConfiguration(numberOfSectors, horizontalFov, measuredRange)
+            view = config.copy(maxRange = visibleRange)
+        } catch (_: IllegalArgumentException) {
+            showMessage("Incorrect lidar configuration")
+            return
+        }
         scope.launch {
-            val config = RayTracingConfiguration(numberOfSectors + 1, horizontalFov, measuredRange)
-            setupRayTracingConfigurationUseCase.execute(config)
-            settings.update { it.copy(config = config, visibleRange = visibleRange.toFloat()) }
+            setupLidarConfigurationUseCase.execute(config)
+            settings.update { it.copy(view = view) }
         }
     }
 

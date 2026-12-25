@@ -4,11 +4,11 @@ import factory.RaysFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import mapper.PointMapper
+import model.LidarConfiguration
 import model.Line
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 import model.sealedClass.DistanceToCollision
 import repository.PathRepository
 import util.getPointIntersectionOfLines
@@ -20,7 +20,7 @@ internal class LidarDataRepositoryImpl(
     private val pathRepository: PathRepository,
 ) : LidarDataRepository,
     CurrentPositionRepository {
-    private var rayTracingConfiguration: RayTracingConfiguration? = null
+    private var lidarConfiguration: LidarConfiguration? = null
     private val position = MutableStateFlow<Position?>(null)
 
     private val distanceToCollisionFlow = MutableStateFlow<List<DistanceToCollision>>(emptyList())
@@ -32,8 +32,8 @@ internal class LidarDataRepositoryImpl(
 
     override fun getRays(): StateFlow<List<Ray>> = rayListFlow
 
-    override suspend fun setupConfiguration(configuration: RayTracingConfiguration) {
-        rayTracingConfiguration = configuration
+    override suspend fun setupConfiguration(configuration: LidarConfiguration) {
+        lidarConfiguration = configuration
         position.value?.let { scan(it) }
     }
 
@@ -49,15 +49,12 @@ internal class LidarDataRepositoryImpl(
     private suspend fun scan(position: Position) {
         val interceptions = mutableListOf<Point>()
         val distanceToIntersection = mutableListOf<DistanceToCollision>()
-        rayTracingConfiguration?.let { configuration ->
-            // numbersOfRay counts the sector borders; one ray is measured through each sector centre.
-            val sectors = configuration.numbersOfRay - 1
+        lidarConfiguration?.let { configuration ->
+            // One ray is measured through each sector centre.
             val rays = raysFactory.get(
-                RayTracingConfiguration(
-                    sectors,
-                    configuration.horizontalFov - configuration.horizontalFov / sectors,
-                    configuration.maxLength,
-                ),
+                configuration.sectors,
+                configuration.horizontalFov - configuration.sectorAngle,
+                configuration.maxRange,
                 position,
             )
             rayListFlow.value = rays
@@ -73,7 +70,7 @@ internal class LidarDataRepositoryImpl(
                 point?.let(interceptions::add)
                 // One entry per ray, misses too: the index of an entry is the number of its sector.
                 distanceToIntersection.add(
-                    point?.let { toNearestObstacle(ray.start.getDistance(it), configuration.maxLength) }
+                    point?.let { toNearestObstacle(ray.start.getDistance(it), configuration.maxRange) }
                         ?: DistanceToCollision.OutOfBound,
                 )
             }
@@ -86,6 +83,6 @@ internal class LidarDataRepositoryImpl(
     private fun getNearestInterceptionPoint(ray: Ray, walls: List<Line>): Point? =
         walls.mapNotNull { getPointIntersectionOfLines(ray, it) }.minByOrNull { ray.start.getDistance(it) }
 
-    private fun toNearestObstacle(length: Double, maxLength: Double): DistanceToCollision =
-        if (maxLength > length) DistanceToCollision.WithinMeasurement(length) else DistanceToCollision.OutOfBound
+    private fun toNearestObstacle(length: Double, maxRange: Double): DistanceToCollision =
+        if (maxRange > length) DistanceToCollision.WithinMeasurement(length) else DistanceToCollision.OutOfBound
 }

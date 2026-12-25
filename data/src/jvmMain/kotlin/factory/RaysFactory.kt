@@ -3,20 +3,22 @@ package factory
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 import model.TiltAngle
 
 internal class RaysFactory {
+    /** [count] rays spread evenly over [fov] degrees, the first and the last one on its edges. */
     fun get(
-        rayTracingConfiguration: RayTracingConfiguration,
-        currentPosition: Position = Position(Point(0, 0), TiltAngle.ofDegrees(0.0)),
+        count: Int,
+        fov: Double,
+        length: Double,
+        position: Position = Position(Point(0, 0), TiltAngle.ofDegrees(0.0)),
     ): List<Ray> {
-        val count = rayTracingConfiguration.numbersOfRay
+        val straightAhead = 90 + position.currentTiltAngle.degrees
+        val start = position.currentCoordinates
         // A single ray has no neighbours to space it from, so it looks straight ahead.
-        val fov = if (count == 1) 0.0 else rayTracingConfiguration.horizontalFov
-        val step = if (count == 1) 0.0 else fov / (count - 1)
-        val firstAngle = 90 - fov / 2 + currentPosition.currentTiltAngle.degrees
-        val start = currentPosition.currentCoordinates
-        return List(count) { Ray(start, start.atDistance(rayTracingConfiguration.maxLength, firstAngle + step * it)) }
+        if (count == 1) return listOf(Ray(start, start.atDistance(length, straightAhead)))
+
+        val step = fov / (count - 1)
+        return List(count) { Ray(start, start.atDistance(length, straightAhead - fov / 2 + step * it)) }
     }
 }

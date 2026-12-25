@@ -1,8 +1,8 @@
 package repository
 
+import model.LidarConfiguration
 import model.Ray
-import model.RayTracingConfiguration
 
 interface UiRepository {
-    fun getLidarUiRays(rayTracingConfiguration: RayTracingConfiguration): List<Ray>
+    fun getLidarUiRays(configuration: LidarConfiguration): List<Ray>
 }

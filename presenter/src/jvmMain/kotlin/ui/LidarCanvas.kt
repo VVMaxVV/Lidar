@@ -39,10 +39,9 @@ internal fun LidarCanvas(state: SimulatorState, modifier: Modifier = Modifier) {
         translate(LEFT_AXIS.toPx(), PADDING.toPx()) {
             drawRect(Color.Black, size = plot)
 
-            val depth = state.visibleRange ?: return@translate
-            val fov = state.config?.horizontalFov ?: return@translate
-            if (depth <= 0f) return@translate
-            val halfWidth = getX(depth.toDouble(), 90 - fov / 2).toFloat()
+            val view = state.view ?: return@translate
+            val depth = view.maxRange.toFloat()
+            val halfWidth = getX(view.maxRange, 90 - view.horizontalFov / 2).toFloat()
 
             drawAxes(textMeasurer, plot, halfWidth, depth)
             clipRect(0f, 0f, plot.width, plot.height) {

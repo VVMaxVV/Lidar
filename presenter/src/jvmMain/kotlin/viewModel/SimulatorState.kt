@@ -1,10 +1,10 @@
 package viewModel
 
+import model.LidarConfiguration
 import model.Line
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 
 /** Everything the window shows. The UI only reads it. */
 internal data class SimulatorState(
@@ -19,8 +19,8 @@ internal data class SimulatorState(
     val sensorRays: List<Ray> = emptyList(),
     /** Detected obstacle segments, sensor coordinates. */
     val detections: List<Line> = emptyList(),
-    val config: RayTracingConfiguration? = null,
-    val visibleRange: Float? = null,
+    /** What the sensor view shows: the lidar configuration with the visible range. */
+    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
     val message: Message? = null,

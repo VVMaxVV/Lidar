@@ -1,8 +1,8 @@
 package useCase
 
+import model.LidarConfiguration
 import model.Ray
-import model.RayTracingConfiguration
 
 interface GetUiRaysUseCase {
-    fun execute(rayTracingConfiguration: RayTracingConfiguration): List<Ray>
+    fun execute(configuration: LidarConfiguration): List<Ray>
 }

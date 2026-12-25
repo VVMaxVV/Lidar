@@ -5,10 +5,10 @@ import factory.PathFactory
 import factory.RaysFactory
 import kotlinx.coroutines.runBlocking
 import mapper.PointMapper
+import model.LidarConfiguration
 import model.Line
 import model.Point
 import model.Position
-import model.RayTracingConfiguration
 import model.TiltAngle
 import model.sealedClass.DistanceToCollision
 import model.sealedClass.LocationSample
@@ -31,7 +31,7 @@ internal class LidarDataRepositoryImplTest {
     )
 
     private fun measuredAngles(sectors: Int): List<Double> = runBlocking {
-        repository.setupConfiguration(RayTracingConfiguration(sectors + 1, 48.0, 50.0))
+        repository.setupConfiguration(LidarConfiguration(sectors, 48.0, 50.0))
         repository.setCurrentPosition(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
         repository.getRays().value.map { Math.toDegrees(atan2(it.end.y, it.end.x)) - 90 }
     }
@@ -51,7 +51,7 @@ internal class LidarDataRepositoryImplTest {
 
     @Test
     fun `GIVEN rays that miss WHEN scanning THEN each ray keeps its own place in the list`() = runBlocking {
-        repository.setupConfiguration(RayTracingConfiguration(5, 48.0, 50.0))
+        repository.setupConfiguration(LidarConfiguration(4, 48.0, 50.0))
 
         repository.setCurrentPosition(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
 
@@ -70,7 +70,7 @@ internal class LidarDataRepositoryImplTest {
             PointMapper(),
             PathRepositoryImpl(PathFactory()),
         )
-        repository.setupConfiguration(RayTracingConfiguration(33, 160.0, 30.0))
+        repository.setupConfiguration(LidarConfiguration(32, 160.0, 30.0))
 
         repository.setCurrentPosition(Position(Point(0, -9), TiltAngle.ofDegrees(40.0)))
 

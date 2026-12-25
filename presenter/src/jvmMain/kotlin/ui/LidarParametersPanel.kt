@@ -24,19 +24,19 @@ private const val COUNTER_HORIZONTAL_PADDING = 12
 private const val COUNTER_ITEM_VERTICAL_PADDING = 16
 private const val ROOT_HORIZONTAL_PADDING = 32
 
-private const val NUM_RAY_COUNTER_MIN_VALUE = 1
-private const val NUM_RAY_COUNTER_MAX_VALUE = 32
-private const val NUM_RAY_COUNTER_STEP_VALUE = 1
+private const val NUM_SECTORS_COUNTER_MIN_VALUE = 1
+private const val NUM_SECTORS_COUNTER_MAX_VALUE = 32
+private const val NUM_SECTORS_COUNTER_STEP_VALUE = 1
 
 private const val HORIZONTAL_FOV_COUNTER_MIN_VALUE = 16
 private const val HORIZONTAL_FOV_COUNTER_MAX_VALUE = 160
 private const val HORIZONTAL_FOV_COUNTER_STEP_VALUE = 16
 
-private const val APPARENT_LENGTH_COUNTER_MIN_VALUE = 0
+private const val APPARENT_LENGTH_COUNTER_MIN_VALUE = 1
 private const val APPARENT_LENGTH_COUNTER_MAX_VALUE = 150
 private const val APPARENT_LENGTH_COUNTER_STEP_VALUE = 1
 
-private const val MEASURED_LENGTH_COUNTER_MIN_VALUE = 0
+private const val MEASURED_LENGTH_COUNTER_MIN_VALUE = 1
 private const val MEASURED_LENGTH_COUNTER_MAX_VALUE = 150
 private const val MEASURED_LENGTH_COUNTER_STEP_VALUE = 1
 
@@ -44,7 +44,7 @@ private const val COUNTER_DESCRIPTION_MAX_LINE = 2
 
 @Composable
 internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
-    var numberOfRays by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_RAYS) }
+    var numberOfSectors by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_SECTORS) }
     var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
     var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
     var measuredRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_MEASURE_RAY_LENGTH) }
@@ -55,13 +55,13 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
         ) {
             Text("Number of sectors", Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
             Counter(
-                startValue = DefaultValues.DEFAULT_NUMBER_OF_RAYS,
-                minValue = NUM_RAY_COUNTER_MIN_VALUE,
-                maxValue = NUM_RAY_COUNTER_MAX_VALUE,
-                step = NUM_RAY_COUNTER_STEP_VALUE,
+                startValue = DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
+                minValue = NUM_SECTORS_COUNTER_MIN_VALUE,
+                maxValue = NUM_SECTORS_COUNTER_MAX_VALUE,
+                step = NUM_SECTORS_COUNTER_STEP_VALUE,
                 modifier = Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp),
             ) {
-                numberOfRays = it
+                numberOfSectors = it
             }
         }
         Row(
@@ -113,7 +113,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel) {
         }
         Button(onClick = {
             viewModel.setupConfiguration(
-                numberOfRays.toInt(),
+                numberOfSectors.toInt(),
                 fovCounter.toDouble(),
                 measuredRayLength.toDouble(),
                 visibleRayLength.toDouble(),

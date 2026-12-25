@@ -2,9 +2,9 @@ package benchmark
 
 import di.dataModule
 import kotlinx.coroutines.runBlocking
+import model.LidarConfiguration
 import model.Point
 import model.Position
-import model.RayTracingConfiguration
 import model.TiltAngle
 import model.sealedClass.LocationSample
 import org.junit.Test
@@ -24,7 +24,7 @@ class AlgorithmBenchmark {
         val path = koin.get<PathRepository>()
         koin.get<ObstaclesRepository>().setLocationSample(LocationSample.ThirdSample)
         runBlocking {
-            lidar.setupConfiguration(RayTracingConfiguration(17, 48.0, 50.0))
+            lidar.setupConfiguration(LidarConfiguration(16, 48.0, 50.0))
             var angle = 0
             measure("scan", warmup = 5_000, iterations = 20_000) {
                 angle = (angle + 5) % 360

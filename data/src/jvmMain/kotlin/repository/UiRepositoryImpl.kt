@@ -1,10 +1,11 @@
 package repository
 
 import factory.RaysFactory
+import model.LidarConfiguration
 import model.Ray
-import model.RayTracingConfiguration
 
 internal class UiRepositoryImpl(private val raysFactory: RaysFactory) : UiRepository {
-    override fun getLidarUiRays(rayTracingConfiguration: RayTracingConfiguration): List<Ray> =
-        raysFactory.get(rayTracingConfiguration)
+    // The displayed rays are the borders of the sectors.
+    override fun getLidarUiRays(configuration: LidarConfiguration): List<Ray> =
+        raysFactory.get(configuration.sectors + 1, configuration.horizontalFov, configuration.maxRange)
 }

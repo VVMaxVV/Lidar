@@ -10,10 +10,10 @@ import di.domainModule
 import di.presenterModule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.debug.DebugProbes
+import model.LidarConfiguration
 import model.Point
 import model.Position
 import model.Ray
-import model.RayTracingConfiguration
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.koinApplication
@@ -53,9 +53,9 @@ private class CountingWalls(private val walls: ObstaclesRepository) : ObstaclesR
 }
 
 private class CountingUi(private val ui: UiRepository) : UiRepository by ui {
-    override fun getLidarUiRays(rayTracingConfiguration: RayTracingConfiguration): List<Ray> {
+    override fun getLidarUiRays(configuration: LidarConfiguration): List<Ray> {
         Calls.uiRayBuilds.incrementAndGet()
-        return ui.getLidarUiRays(rayTracingConfiguration)
+        return ui.getLidarUiRays(configuration)
     }
 }
 
