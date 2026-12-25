@@ -12,4 +12,8 @@ internal class GoalPointRepositoryImpl : GoalPointRepository {
     }
 
     override fun getGoalPoint(): StateFlow<Point?> = goalPoint
+
+    override fun clearGoalPoint() {
+        goalPoint.value = null
+    }
 }

@@ -9,6 +9,8 @@ import repository.GoalPointRepository
 import repository.GoalPointRepositoryImpl
 import repository.LidarDataRepository
 import repository.LidarDataRepositoryImpl
+import repository.LocationRepository
+import repository.LocationRepositoryImpl
 import repository.ObstaclesRepository
 import repository.ObstaclesRepositoryImpl
 import repository.PathRepository
@@ -20,6 +22,7 @@ internal fun repositoryModule() = module {
     singleOf(::CurrentPositionRepositoryImpl) bind CurrentPositionRepository::class
     singleOf(::GoalPointRepositoryImpl) bind GoalPointRepository::class
     singleOf(::LidarDataRepositoryImpl) bind LidarDataRepository::class
+    singleOf(::LocationRepositoryImpl) bind LocationRepository::class
     singleOf(::ObstaclesRepositoryImpl) bind ObstaclesRepository::class
     singleOf(::PathRepositoryImpl) bind PathRepository::class
     singleOf(::TrajectoryRepositoryImpl) bind TrajectoryRepository::class

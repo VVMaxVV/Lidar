@@ -6,7 +6,6 @@ import kotlinx.coroutines.runBlocking
 import model.Point
 import model.Position
 import model.TiltAngle
-import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,14 +13,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.dsl.koinApplication
 
+private const val THIRD = 2
+
 /** Manual driving with the real locations and repositories. */
 internal class MoveTest {
     private val koin = koinApplication { modules(dataModule(), domainModule()) }.koin
 
     private val position get() = koin.get<GetCurrentPositionUseCase>().execute().value!!
 
-    private suspend fun start(sample: LocationSample, point: Point, degrees: Double = 0.0) {
-        koin.get<SetSampleLocationUseCase>().execute(sample)
+    private suspend fun start(location: Int, point: Point, degrees: Double = 0.0) {
+        koin.get<SetSampleLocationUseCase>().execute(koin.get<GetLocationsUseCase>().execute()[location])
         koin.get<SetCurrentPositionUseCase>().execute(Position(point, TiltAngle.ofDegrees(degrees)))
     }
 
@@ -31,7 +32,7 @@ internal class MoveTest {
     @Test
     fun `GIVEN robot at the end of a wall WHEN driving along its line THEN it stops in front of the wall`() =
         runBlocking {
-            start(LocationSample.ThirdSample, Point(0, 0))
+            start(THIRD, Point(0, 0))
 
             move(Movements.MoveRight, 8)
             move(Movements.MoveForward, 7)
@@ -42,7 +43,7 @@ internal class MoveTest {
 
     @Test
     fun `GIVEN way longer than any fixed zone THEN a wall far from the robot blocks it`() = runBlocking {
-        start(LocationSample.ThirdSample, Point(0, 0))
+        start(THIRD, Point(0, 0))
 
         val isMovePossible = koin.get<IsMovePossibleUseCase>()
         assertFalse(isMovePossible.execute(Point(-15, 0)))
@@ -53,11 +54,11 @@ internal class MoveTest {
     @Test
     fun `GIVEN way that touches the end of a wall with the side of the robot THEN it is blocked`() = runBlocking {
         // The end of the wall is at (6, 7)
-        start(LocationSample.ThirdSample, Point(6.3, 6.0))
+        start(THIRD, Point(6.3, 6.0))
         move(Movements.MoveForward)
         assertEquals(Point(6.3, 6.0), position.currentCoordinates)
 
-        start(LocationSample.ThirdSample, Point(6.5, 6.0))
+        start(THIRD, Point(6.5, 6.0))
         move(Movements.MoveForward)
         assertEquals(Point(6.5, 7.0), position.currentCoordinates)
     }

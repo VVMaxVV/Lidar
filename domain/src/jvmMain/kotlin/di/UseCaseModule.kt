@@ -9,6 +9,7 @@ import service.LidarScanner
 import useCase.ClearTrajectoryUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
+import useCase.GetLocationsUseCase
 import useCase.GetObstaclesAroundUseCase
 import useCase.GetPathUseCase
 import useCase.GetScanResultUseCase
@@ -26,6 +27,7 @@ import useCase.impl.ClearTrajectoryUseCaseImpl
 import useCase.impl.GetCurrentPositionUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
+import useCase.impl.GetLocationsUseCaseImpl
 import useCase.impl.GetObstaclesAroundUseCaseImpl
 import useCase.impl.GetPathUseCaseImpl
 import useCase.impl.GetScanResultUseCaseImpl
@@ -58,5 +60,6 @@ internal fun useCaseModule() = module {
     singleOf(::MoveToGoalUseCaseImpl) bind MoveToGoalUseCase::class
     singleOf(::GetTrajectoryUseCaseImpl) bind GetTrajectoryUseCase::class
     singleOf(::ClearTrajectoryUseCaseImpl) bind ClearTrajectoryUseCase::class
+    singleOf(::GetLocationsUseCaseImpl) bind GetLocationsUseCase::class
     singleOf(::SetSampleLocationUseCaseImpl) bind SetSampleLocationUseCase::class
 }

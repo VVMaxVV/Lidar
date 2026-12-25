@@ -5,11 +5,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import model.LidarConfiguration
 import model.Line
+import model.Location
 import model.Point
 import model.Position
 import model.ScanResult
 import model.TiltAngle
-import model.sealedClass.LocationSample
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import repository.CurrentPositionRepository
@@ -41,7 +41,7 @@ internal class SetCurrentPositionUseCaseTest {
     private val walls = object : ObstaclesRepository {
         override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) =
             listOf(Line(Point(-5, 10), Point(5, 10)))
-        override fun setLocationSample(locationSample: LocationSample) = Unit
+        override fun setLocation(location: Location) = Unit
     }
     private val detections = mutableListOf<Point>()
     private val paths = object : PathRepository {

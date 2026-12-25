@@ -4,10 +4,10 @@ import di.dataModule
 import di.domainModule
 import kotlinx.coroutines.runBlocking
 import model.Line
+import model.Location
 import model.Point
 import model.Position
 import model.TiltAngle
-import model.sealedClass.LocationSample
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.dsl.koinApplication
@@ -29,7 +29,7 @@ internal class PathClearanceTest {
                 single<ObstaclesRepository> {
                     object : ObstaclesRepository {
                         override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) = walls
-                        override fun setLocationSample(locationSample: LocationSample) = Unit
+                        override fun setLocation(location: Location) = Unit
                     }
                 }
             },

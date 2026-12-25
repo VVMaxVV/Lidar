@@ -7,9 +7,9 @@ import model.LidarConfiguration
 import model.Point
 import model.Position
 import model.TiltAngle
-import model.sealedClass.LocationSample
 import org.junit.Test
 import org.koin.dsl.koinApplication
+import repository.LocationRepository
 import repository.ObstaclesRepository
 import repository.PathRepository
 import useCase.SetCurrentPositionUseCase
@@ -22,7 +22,7 @@ class AlgorithmBenchmark {
         val koin = koinApplication { modules(dataModule(), domainModule()) }.koin
         val setPosition = koin.get<SetCurrentPositionUseCase>()
         val path = koin.get<PathRepository>()
-        koin.get<ObstaclesRepository>().setLocationSample(LocationSample.ThirdSample)
+        koin.get<ObstaclesRepository>().setLocation(koin.get<LocationRepository>().getLocations()[2])
         runBlocking {
             koin.get<SetupLidarConfigurationUseCase>().execute(LidarConfiguration(16, 48.0, 50.0))
             var angle = 0

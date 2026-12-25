@@ -1,9 +1,9 @@
 package service
 
 import model.Line
+import model.Location
 import model.Point
 import model.Robot
-import model.sealedClass.LocationSample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +17,7 @@ internal class CollisionDetectorTest {
     private fun isWayFree(start: Point, end: Point, vararg walls: Line = arrayOf(wall)) = CollisionDetector(
         object : ObstaclesRepository {
             override fun getLinesWithinPoints(firstPoint: Point, secondPoint: Point) = walls.toList()
-            override fun setLocationSample(locationSample: LocationSample) = Unit
+            override fun setLocation(location: Location) = Unit
         },
     ).isWayFree(start, end)
 

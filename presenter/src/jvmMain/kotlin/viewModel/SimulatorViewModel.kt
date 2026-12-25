@@ -2,6 +2,7 @@ package viewModel
 
 import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,15 +22,15 @@ import kotlinx.coroutines.launch
 import mapper.DistanceToCollisionMapper
 import model.LidarConfiguration
 import model.Line
+import model.Location
 import model.Point
 import model.Position
 import model.Ray
-import model.TiltAngle
-import model.sealedClass.LocationSample
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
+import useCase.GetLocationsUseCase
 import useCase.GetObstaclesAroundUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
@@ -40,6 +41,7 @@ import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
+import util.consts.DefaultValues
 
 private const val MINI_MAP_RANGE = 50.0
 
@@ -74,15 +76,25 @@ internal class SimulatorViewModel(
     private val getObstaclesAroundUseCase: GetObstaclesAroundUseCase,
     private val distanceToCollisionMapper: DistanceToCollisionMapper,
     getCurrentPositionUseCase: GetCurrentPositionUseCase,
+    getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
-    // All commands run one at a time, so the repositories are never changed from two threads.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val settings = MutableStateFlow(UiSettings())
+
+    /** Shows what no command expected. Cancellation does not come here. */
+    private val errorHandler = CoroutineExceptionHandler { _, error ->
+        error.printStackTrace()
+        showMessage("Unexpected error: ${error.message ?: error.javaClass.simpleName}")
+    }
+
+    // All commands run one at a time, so the repositories are never changed from two threads.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1) + errorHandler)
     private var moveToGoalJob: Job? = null
-    private var messageId = 0L
+
+    /** The locations that can be selected, the first one is selected at start. */
+    val locations: List<Location> = getLocationsUseCase.execute()
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays or walls.
@@ -106,7 +118,8 @@ internal class SimulatorViewModel(
 
     private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
         val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
-        Scan(sensor, result.rays, detections)
+        val worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) }
+        Scan(sensor, worldRays, detections)
     }
 
     val state: StateFlow<SimulatorState> = combine(
@@ -132,7 +145,14 @@ internal class SimulatorViewModel(
     }.stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     init {
-        scope.launch { setCurrentPositionUseCase.execute(startPosition()) }
+        // The same values the parameters panel starts with.
+        setupConfiguration(
+            DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
+            DefaultValues.DEFAULT_HORIZONTAL_FOV.toDouble(),
+            DefaultValues.DEFAULT_MEASURE_RAY_LENGTH.toDouble(),
+            DefaultValues.DEFAULT_APPARENT_RAY_LENGTH.toDouble(),
+        )
+        scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
     fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
@@ -157,11 +177,10 @@ internal class SimulatorViewModel(
         }
     }
 
-    fun setLocation(sample: LocationSample) {
+    fun setLocation(location: Location) {
         scope.launch {
             stopMoving()
-            setSampleLocationUseCase.execute(sample)
-            setCurrentPositionUseCase.execute(startPosition())
+            setSampleLocationUseCase.execute(location)
             settings.update { it.copy(location = it.location + 1) }
         }
     }
@@ -172,7 +191,7 @@ internal class SimulatorViewModel(
         if (goalX == null || goalY == null) {
             showMessage("Incorrect goal coordinate")
         } else {
-            setGoalPointUseCase.execute(Point(goalX, goalY))
+            scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
         }
     }
 
@@ -182,20 +201,26 @@ internal class SimulatorViewModel(
                 stopMoving()
                 return@launch
             }
-            settings.update { it.copy(movement = Movement.MOVING) }
-            moveToGoalJob = scope.launch {
-                try {
-                    moveToGoalUseCase.execute()
-                    settings.update { it.copy(movement = Movement.STOPPED) }
-                    showMessage("Destination reached")
-                } catch (e: PathNotExistException) {
-                    settings.update { it.copy(movement = Movement.NOT_POSSIBLE) }
-                    showMessage("Path to goal not exist")
-                } catch (e: GoalPointNotDefinedException) {
-                    settings.update { it.copy(movement = Movement.STOPPED) }
-                    showMessage("Goal point not defined")
-                }
+            startMoving()
+        }
+    }
+
+    private fun startMoving() {
+        settings.update { it.copy(movement = Movement.MOVING) }
+        val job = scope.launch {
+            try {
+                moveToGoalUseCase.execute()
+                showMessage("Destination reached")
+            } catch (e: PathNotExistException) {
+                showMessage("Path to goal not exist")
+            } catch (e: GoalPointNotDefinedException) {
+                showMessage("Goal point not defined")
             }
+        }
+        moveToGoalJob = job
+        // However the job ends, unless a newer one has taken its place.
+        job.invokeOnCompletion {
+            if (moveToGoalJob === job) settings.update { it.copy(movement = Movement.STOPPED) }
         }
     }
 
@@ -211,8 +236,6 @@ internal class SimulatorViewModel(
     }
 
     private fun showMessage(text: String) {
-        settings.update { it.copy(message = Message(++messageId, text)) }
+        settings.update { it.copy(message = Message((it.message?.id ?: 0) + 1, text)) }
     }
-
-    private fun startPosition() = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import model.Position
-import model.sealedClass.LocationSample
 import viewModel.SimulatorState
 import viewModel.SimulatorViewModel
 
@@ -80,13 +79,9 @@ internal fun MapPanel(state: SimulatorState, viewModel: SimulatorViewModel) {
                 Text("Clear trajectory")
             }
         }
-        listOf(
-            "first" to LocationSample.FirstSample,
-            "second" to LocationSample.SecondSample,
-            "third" to LocationSample.ThirdSample,
-        ).forEach { (name, sample) ->
-            Button(onClick = { viewModel.setLocation(sample) }) {
-                Text("Set $name sample location", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        viewModel.locations.forEach { location ->
+            Button(onClick = { viewModel.setLocation(location) }) {
+                Text("Set ${location.name} location", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         }
     }
