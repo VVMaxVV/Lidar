@@ -32,8 +32,9 @@ internal class MoveToGoalUseCaseImpl(
         while (currentPosition().currentCoordinates.getDistance(goal) > 1) {
             val path = getPathUseCase.execute(currentPosition().currentCoordinates, goal)
             if (path.size < 2) throw PathNotExistException()
-            for (point in path.drop(1)) {
-                val from = currentPosition().currentCoordinates
+            // The direction comes from two neighbouring path points, not from the robot position:
+            // that one is fractional and may be less than a step away from the next point.
+            for ((from, point) in path.zipWithNext()) {
                 val dx = point.x.toFloat() - from.x.toFloat()
                 val dy = point.y.toFloat() - from.y.toFloat()
                 when {

@@ -95,7 +95,4 @@ measure("myThing", warmup = 1_000, iterations = 10_000) {
 
 | Что улучшать | На какие метрики смотреть |
 |---|---|
-| Лучи для экрана строятся дважды на команду | `manual.*.uiRayBuildsPerCommand` |
-| Стены запрашиваются на каждое изменение состояния | `manual.*.wallQueriesPerCommand` |
-| A* на линейных списках | `aStar*`, `autopilot.cpuMs` |
 | `Point` на `Number` вместо `Double` | `*allocated*` |

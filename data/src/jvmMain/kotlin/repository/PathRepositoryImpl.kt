@@ -23,8 +23,8 @@ internal class PathRepositoryImpl(
         val space = GridSpace(Array(ARRAY_SIZE) { patencyArray[it].copyOf() })
         return withContext(Dispatchers.Default) {
             pathFactory.get(
-                start = Point(start.x.toDouble() + ARRAY_SIZE / 2 - 1, start.y.toDouble() + ARRAY_SIZE / 2 - 1),
-                goal = Point(goal.x.toDouble() + ARRAY_SIZE / 2 - 1, goal.y.toDouble() + ARRAY_SIZE / 2 - 1),
+                start = toCell(start),
+                goal = toCell(goal),
                 space = space
             ).map {
                 Point(it.x.toDouble() - ARRAY_SIZE / 2 + 1, it.y.toDouble() - ARRAY_SIZE / 2 + 1)
@@ -32,11 +32,18 @@ internal class PathRepositoryImpl(
         }
     }
 
+    /** The nearest grid cell. Obstacles and the search must round the same way. */
+    private fun toCell(point: Point) = Point(
+        point.x.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1,
+        point.y.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1
+    )
+
     override suspend fun addObstacle(list: List<Point>) {
         val tempList = list.toList()
         tempList.forEach {
-            val x = it.x.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1
-            val y = it.y.toFloat().roundToInt() + ARRAY_SIZE / 2 - 1
+            val cell = toCell(it)
+            val x = cell.x.toInt()
+            val y = cell.y.toInt()
             if (x in 0 until ARRAY_SIZE && y in 0 until ARRAY_SIZE) patencyArray[x][y] = false
         }
     }
