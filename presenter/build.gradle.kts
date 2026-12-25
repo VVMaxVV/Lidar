@@ -16,6 +16,13 @@ kotlin {
     jvmToolchain(21)
     jvm()
     sourceSets {
+        val jvmTest by getting {
+            dependencies {
+                implementation(project(":data"))
+                implementation("junit:junit:4.13.2")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-debug:1.11.0")
+            }
+        }
         val jvmMain by getting {
             dependencies {
                 implementation(project(":core"))
@@ -25,5 +32,20 @@ kotlin {
 
             }
         }
+    }
+}
+
+// Benchmarks run only on request: ./gradlew :presenter:jvmTest -Pbenchmark=<label>
+tasks.named<Test>("jvmTest") {
+    failOnNoDiscoveredTests = false
+    val label = providers.gradleProperty("benchmark").orNull
+    if (label == null) {
+        exclude("**/benchmark/**")
+    } else {
+        outputs.upToDateWhen { false }
+        forkEvery = 1
+        jvmArgs("-Xms512m", "-Xmx512m", "-XX:+EnableDynamicAgentLoading")
+        systemProperty("benchmark.out", rootProject.file("benchmarks/raw/$label.txt").absolutePath)
+        systemProperty("benchmark.probes", providers.gradleProperty("probes").isPresent)
     }
 }
