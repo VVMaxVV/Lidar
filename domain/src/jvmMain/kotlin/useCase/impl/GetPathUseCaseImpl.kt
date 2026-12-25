@@ -2,8 +2,14 @@ package useCase.impl
 
 import model.Point
 import repository.PathRepository
+import service.CollisionDetector
 import useCase.GetPathUseCase
 
-internal class GetPathUseCaseImpl(private val pathRepository: PathRepository) : GetPathUseCase {
-    override suspend fun execute(start: Point, goal: Point) = pathRepository.getPath(start, goal)
+internal class GetPathUseCaseImpl(
+    private val pathRepository: PathRepository,
+    private val collisionDetector: CollisionDetector,
+) : GetPathUseCase {
+    // The map does not tell on which side of a wall the robot is, so only this first way uses the real walls.
+    override suspend fun execute(start: Point, goal: Point) =
+        pathRepository.getPath(start, goal) { collisionDetector.isWayFree(start, it) }
 }

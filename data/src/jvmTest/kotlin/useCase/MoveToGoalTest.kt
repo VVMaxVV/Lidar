@@ -52,6 +52,27 @@ internal class MoveToGoalTest {
     }
 
     @Test
+    fun `GIVEN robot so close to a wall that it is in the cell of the wall THEN it goes around the wall`() {
+        // Looking at the wall, along it, and away from it
+        for (heading in listOf(90.0, 0.0, 270.0)) {
+            runBlocking { start(LocationSample.ThirdSample, Point(-9.6, 0.0), heading) }
+
+            drive(Point(-15, 0))
+
+            assertEquals(Point(-15, 0), position.currentCoordinates)
+        }
+    }
+
+    @Test
+    fun `GIVEN robot in a corner of two walls THEN it gets out`() {
+        runBlocking { start(LocationSample.ThirdSample, Point(9.6, -9.7), 200.0) }
+
+        drive(Point(0, 0))
+
+        assertEquals(Point(0, 0), position.currentCoordinates)
+    }
+
+    @Test
     fun `GIVEN goal on a wall THEN there is no path`() {
         runBlocking { start(LocationSample.SecondSample, Point(0, 0)) }
 

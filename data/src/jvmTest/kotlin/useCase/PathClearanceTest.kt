@@ -15,7 +15,6 @@ import org.koin.dsl.module
 import repository.CurrentPositionRepository
 import repository.ObstaclesRepository
 import repository.PathRepository
-import util.getDistance
 import kotlin.random.Random
 
 /** The path search knows only detections, the collision check knows the walls. Both have to agree. */
@@ -38,8 +37,6 @@ internal class PathClearanceTest {
     }.koin
 
     private fun Random.point() = Point(nextDouble(-10.0, 10.0), nextDouble(-10.0, 10.0))
-
-    private fun isFarFromWalls(point: Point) = walls.all { getDistance(point, it) > 1.5 }
 
     private suspend fun isMovePossible(from: Point, to: Point): Boolean {
         koin.get<CurrentPositionRepository>().setCurrentPosition(Position(from, TiltAngle.ofDegrees(0.0)))
@@ -64,11 +61,11 @@ internal class PathClearanceTest {
                 },
             )
 
-            // Far enough to be sure that its cell is free
-            val start = generateSequence { random.point() }.first { isFarFromWalls(it) }
+            val start = random.point()
 
             val path = koin.get<GetPathUseCase>().execute(start, random.point())
 
+            if (path.isNotEmpty()) assertTrue("Start $start -> ${path.first()}", isMovePossible(start, path.first()))
             path.zipWithNext { from, to -> assertTrue("$from -> $to", isMovePossible(from, to)) }
             if (path.size > 1) paths++
         }

@@ -25,8 +25,9 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
     /** Points where an obstacle has been seen, by cell. The map itself has no fixed size. */
     private val obstacles = mutableMapOf<Cell, MutableList<Point>>()
 
-    override suspend fun getPath(start: Point, goal: Point): List<Point> {
-        val from = toCell(start)
+    override suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
+        // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
+        val from = nearestFreeCell(start, isReachable) ?: return emptyList()
         val goalCell = toCell(goal)
         // Next to a wall the cell of the goal can be occupied, although the robot fits there.
         val isGoalBesideWall = goalCell in obstacles
@@ -77,8 +78,9 @@ internal class PathRepositoryImpl(private val pathFactory: PathFactory) : PathRe
     /** The free cell nearest to [point] among those around it whose centre is [suitable]. */
     private fun nearestFreeCell(point: Point, suitable: (Point) -> Boolean): Cell? {
         val own = toCell(point)
-        return (own.x - 1..own.x + 1).flatMap { x -> (own.y - 1..own.y + 1).map { y -> Cell(x, y) } }
-            .sortedBy { it.centre.getDistance(point) }
+        val around = (own.x - 1..own.x + 1).flatMap { x -> (own.y - 1..own.y + 1).map { y -> Cell(x, y) } }
+        // Between two cells rounding errors make either centre the nearest, so the own cell goes first.
+        return (listOf(own) + around.sortedBy { it.centre.getDistance(point) })
             .firstOrNull { it !in obstacles && suitable(it.centre) }
     }
 

@@ -12,10 +12,13 @@ import org.junit.Test
 internal class PathRepositoryImplTest {
     private val repository = PathRepositoryImpl(PathFactory())
 
+    private suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean = { true }) =
+        repository.getPath(start, goal, isReachable)
+
     @Test
     fun `GIVEN fractional start more than 1 away from the goal THEN the path has a step to make`() = runBlocking {
         // Cutting off the fraction would put this start into the goal cell
-        val path = repository.getPath(Point(-4.17, 0.98), Point(-5, 0))
+        val path = getPath(Point(-4.17, 0.98), Point(-5, 0))
 
         assertTrue(path.size >= 2)
         assertEquals(Point(-5.0, 0.0), path.last())
@@ -25,7 +28,7 @@ internal class PathRepositoryImplTest {
     fun `GIVEN points far from the origin THEN the path is found around the wall`() = runBlocking {
         repository.addObstacle((-5..5).map { Point(500, it) })
 
-        val path = repository.getPath(Point(490, 0), Point(510, 0))
+        val path = getPath(Point(490, 0), Point(510, 0))
 
         // 20 steps across and 6 around each way
         assertEquals(33, path.size)
@@ -39,12 +42,12 @@ internal class PathRepositoryImplTest {
             Point(Int.MAX_VALUE, 0),
             Point(Int.MIN_VALUE, 0),
             Point(0, Int.MIN_VALUE),
-        ).forEach { goal -> assertTrue(repository.getPath(Point(0, 0), goal).isEmpty()) }
+        ).forEach { goal -> assertTrue(getPath(Point(0, 0), goal).isEmpty()) }
     }
 
     @Test
     fun `GIVEN coordinate just below a whole number THEN it belongs to the nearest cell`() = runBlocking {
-        val path = repository.getPath(Point(-4e-8, 0.0), Point(2, 0))
+        val path = getPath(Point(-4e-8, 0.0), Point(2, 0))
 
         assertEquals(Point(0.0, 0.0), path.first())
         assertEquals(3, path.size)
@@ -62,7 +65,7 @@ internal class PathRepositoryImplTest {
                     repeat(7) { point = point.atDistance(1.0, 90 + heading.degrees) }
                     repeat(18) { heading = heading.rotatedBy(5.0) }
                 }
-                assertEquals(repository.getPath(ideal, ideal), repository.getPath(point, point))
+                assertEquals(getPath(ideal, ideal), getPath(point, point))
             }
         }
     }
@@ -71,7 +74,7 @@ internal class PathRepositoryImplTest {
     fun `GIVEN gap of one cell THEN widened walls do not close it`() = runBlocking {
         repository.addObstacle((-20..20).filter { it != 3 }.map { Point(5, it) })
 
-        val path = repository.getPath(Point(0, 0), Point(10, 0))
+        val path = getPath(Point(0, 0), Point(10, 0))
 
         assertTrue(Point(5, 3) in path)
         assertEquals(17, path.size)
@@ -82,13 +85,23 @@ internal class PathRepositoryImplTest {
         val wall = (-20..20).map { Point(5.3, it / 4.0) }
         repository.addObstacle(wall)
 
-        val path = repository.getPath(Point(0, 0), Point(4.7, 2.0))
+        val path = getPath(Point(0, 0), Point(4.7, 2.0))
 
         // The cells of the wall have x = 5
         assertEquals(listOf(Point(4, 2), Point(4.7, 2.0)), path.takeLast(2))
         // The robot would touch the wall there, or stand in it
-        assertTrue(repository.getPath(Point(0, 0), Point(4.95, 2.0)).isEmpty())
-        assertTrue(repository.getPath(Point(0, 0), Point(5.3, 2.1)).isEmpty())
+        assertTrue(getPath(Point(0, 0), Point(4.95, 2.0)).isEmpty())
+        assertTrue(getPath(Point(0, 0), Point(5.3, 2.1)).isEmpty())
+    }
+
+    @Test
+    fun `GIVEN occupied start cell THEN the path starts at the nearest free cell that is reachable`() = runBlocking {
+        repository.addObstacle((-5..5).map { Point(5, it) })
+        val start = Point(5.1, 0.2)
+
+        assertEquals(Point(6, 0), getPath(start, Point(0, 0)).first())
+        assertEquals(Point(4, 0), getPath(start, Point(10, 0)) { it.x < 5 }.first())
+        assertTrue(getPath(start, Point(10, 0)) { false }.isEmpty())
     }
 
     @Test

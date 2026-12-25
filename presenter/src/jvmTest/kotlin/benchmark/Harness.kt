@@ -58,9 +58,9 @@ private class CountingUiRays(private val uiRays: GetUiRaysUseCase) : GetUiRaysUs
 }
 
 private class CountingPath(private val path: PathRepository) : PathRepository by path {
-    override suspend fun getPath(start: Point, goal: Point): List<Point> {
+    override suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         Calls.pathSearches.incrementAndGet()
-        return path.getPath(start, goal)
+        return path.getPath(start, goal, isReachable)
     }
 }
 
