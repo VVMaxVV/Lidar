@@ -1,9 +1,7 @@
 package util.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,9 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import ui.theme.LidarTheme
 import viewModel.Message
 
 private const val MIN_DURATION_MS = 2_000L
@@ -38,13 +39,13 @@ internal fun Toast(message: Message?) {
     visible?.let {
         Text(
             text = it.text,
-            color = Color.Black,
+            color = LidarTheme.colors.surface,
+            style = LidarTheme.medium,
             modifier = Modifier
                 .padding(16.dp)
-                // Grows with the text when it wraps
-                .heightIn(min = 48.dp)
-                .background(Color(0xFFD7D7D7), RoundedCornerShape(24.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(LidarTheme.colors.ink, LidarTheme.shape)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }

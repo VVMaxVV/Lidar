@@ -2,7 +2,6 @@ package ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -29,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import ui.theme.LidarTheme
 import viewModel.SimulatorViewModel
 
 internal class LidarParametersPanelTest {
@@ -72,10 +72,10 @@ internal class LidarParametersPanelTest {
     }
 
     @Test
-    fun `GIVEN the narrowest panel THEN the longest value of a counter is fully visible`() {
+    fun `GIVEN the side panel THEN the longest value of a counter is fully visible`() {
         rule.setContent {
-            // The panel is never narrower than this
-            MaterialTheme { Box(Modifier.width(360.dp)) { LidarParametersPanel(viewModel) } }
+            // The panel is always as wide as this
+            LidarTheme { Box(Modifier.width(PANEL_WIDTH - PANEL_PADDING * 2)) { LidarParametersPanel(viewModel) } }
         }
         val fields = rule.onAllNodes(hasSetTextAction())
 

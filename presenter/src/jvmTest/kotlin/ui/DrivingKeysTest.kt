@@ -7,31 +7,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import di.dataModule
-import di.domainModule
-import di.presenterModule
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import viewModel.Movement
-import viewModel.SimulatorViewModel
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
 
 /** Keys pressed in the real window. The simulation runs in virtual time. */
 @OptIn(ExperimentalTestApi::class)
@@ -39,20 +32,8 @@ internal class DrivingKeysTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val scheduler = TestCoroutineScheduler()
-    private val koin = koinApplication {
-        modules(
-            dataModule(),
-            domainModule(),
-            presenterModule(),
-            module {
-                single<TimeSource> { scheduler.timeSource }
-                single<CoroutineDispatcher> { StandardTestDispatcher(scheduler) }
-            },
-        )
-    }.koin
-    private val viewModel = koin.get<SimulatorViewModel>()
-    private val y get() = viewModel.state.value.position!!.currentCoordinates.y
+    private val app = TestApp(rule)
+    private val viewModel = app.viewModel
 
     private var isWindowActive by mutableStateOf(true)
 
@@ -62,25 +43,16 @@ internal class DrivingKeysTest {
             override val isWindowFocused get() = isWindowActive
         }
         rule.setContent {
-            CompositionLocalProvider(LocalWindowInfo provides window) { koin.get<MainWindow>().start() }
+            CompositionLocalProvider(LocalWindowInfo provides window) { app.window.start() }
         }
         waitABit()
     }
 
-    /** Returns how far the robot goes in the meantime. */
-    private fun waitABit(): Double {
-        rule.waitForIdle()
-        scheduler.runCurrent()
-        val before = viewModel.state.value.position?.currentCoordinates?.y ?: 0.0
-        scheduler.advanceTimeBy(300.milliseconds)
-        scheduler.runCurrent()
-        rule.waitForIdle()
-        return y - before
-    }
+    private fun waitABit() = app.waitABit()
 
-    private fun down(key: Key) = rule.onNodeWithTag("lidar").performKeyInput { keyDown(key) }
+    private fun down(key: Key) = rule.onRoot().performKeyInput { keyDown(key) }
 
-    private fun up(key: Key) = rule.onNodeWithTag("lidar").performKeyInput { keyUp(key) }
+    private fun up(key: Key) = rule.onRoot().performKeyInput { keyUp(key) }
 
     @Test
     fun `GIVEN held key THEN the robot drives until the key is up`() {
@@ -105,11 +77,11 @@ internal class DrivingKeysTest {
         rule.onAllNodes(hasSetTextAction())[0].performKeyInput { keyDown(Key.S) }
         assertEquals(0.0, waitABit(), 0.0)
 
-        // From one part with text fields to the other
-        rule.onAllNodes(hasSetTextAction())[2].performClick()
-        rule.onAllNodes(hasSetTextAction())[2].performKeyInput { keyDown(Key.W) }
+        // From one text field to the other
+        rule.onAllNodes(hasSetTextAction())[1].performClick()
+        rule.onAllNodes(hasSetTextAction())[1].performKeyInput { keyDown(Key.W) }
         assertEquals(0.0, waitABit(), 0.0)
-        rule.onAllNodes(hasSetTextAction())[2].performKeyInput { keyUp(Key.W) }
+        rule.onAllNodes(hasSetTextAction())[1].performKeyInput { keyUp(Key.W) }
 
         rule.onNodeWithTag("map").performClick()
         down(Key.W)
@@ -119,6 +91,7 @@ internal class DrivingKeysTest {
 
     @Test
     fun `GIVEN buttons of the parameters clicked THEN the keys still drive the robot`() {
+        rule.onNodeWithText("Lidar").performClick()
         for (button in listOf(
             rule.onNodeWithText("Set config"),
             rule.onNodeWithContentDescription("Increment Number of sectors"),
@@ -131,6 +104,49 @@ internal class DrivingKeysTest {
             up(Key.S)
             waitABit()
         }
+    }
+
+    @Test
+    fun `GIVEN a focused text field WHEN it is hidden THEN the keys drive the robot`() {
+        val hidings = listOf(
+            { rule.onNodeWithContentDescription("Hide panel").performClick() },
+            { rule.onNodeWithText("Lidar").performClick() },
+            { rule.onNodeWithText("Hide menu").performClick() },
+            // A screen reader does not move the focus first
+            { rule.onNodeWithText("Hide menu").performSemanticsAction(SemanticsActions.OnClick) },
+        )
+        hidings.forEach { hide ->
+            // Away from the wall behind the robot
+            viewModel.setLocation(viewModel.locations.first())
+            rule.onAllNodes(hasText("Show menu")).fetchSemanticsNodes().forEach { _ ->
+                rule.onNodeWithText("Show menu").performClick()
+            }
+            if (rule.onAllNodes(hasText("Manual control")).fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("Drive").performClick()
+            }
+            rule.onNodeWithContentDescription("Goal X").performClick()
+            down(Key.S)
+            assertEquals(0.0, waitABit(), 0.0)
+            up(Key.S)
+
+            hide()
+
+            down(Key.S)
+            assertTrue(waitABit() < -2)
+            up(Key.S)
+            waitABit()
+        }
+    }
+
+    @Test
+    fun `GIVEN the map has the focus WHEN it is hidden THEN the keys drive the robot`() {
+        rule.onNodeWithTag("map").performClick()
+        rule.onNodeWithText("Sensor").performClick()
+
+        down(Key.W)
+
+        assertTrue(waitABit() > 2)
+        up(Key.W)
     }
 
     @Test
@@ -154,15 +170,15 @@ internal class DrivingKeysTest {
     @Test
     fun `GIVEN autopilot started with its button WHEN a key is pressed THEN the robot obeys the key`() {
         viewModel.setGoal("0", "15")
-        rule.onNodeWithText("Start move").performClick()
+        rule.onNodeWithText("Go to goal").performClick()
         assertTrue(waitABit() > 1)
-        rule.onNodeWithText("Stop move").assertExists()
+        rule.onNodeWithText("Stop").assertExists()
 
         down(Key.S)
         assertTrue(waitABit() < -2)
 
         assertEquals(Movement.STOPPED, viewModel.state.value.movement)
-        rule.onNodeWithText("Start move").assertExists()
+        rule.onNodeWithText("Go to goal").assertExists()
         up(Key.S)
     }
 }

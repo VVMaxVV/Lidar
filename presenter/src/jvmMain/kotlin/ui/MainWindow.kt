@@ -1,43 +1,33 @@
 package ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
+import ui.theme.DarkColors
+import ui.theme.LidarTheme
+import ui.theme.LightColors
 import util.ui.Toast
+import viewModel.SimulatorState
 import viewModel.SimulatorViewModel
-
-private const val PARAMETERS_WIDTH_SHARE = 0.3f
-private val PARAMETERS_MIN_WIDTH = 360.dp
-
-// Height left for the controls under each canvas
-private val NAVIGATION_HEIGHT = 228.dp
-private val MAP_CONTROLS_HEIGHT = 308.dp
-private val MIN_CANVAS_HEIGHT = 240.dp
 
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
@@ -45,56 +35,84 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         // The only subscriptions to the view model.
         val state by viewModel.state.collectAsState()
         val message by viewModel.message.collectAsState()
+        val layout = remember { WindowLayout() }
+        val goal = remember { GoalInput(viewModel) }
+        LaunchedEffect(state.goal) { goal.follow(state.goal) }
         val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        val takeFocus: () -> Unit = remember { { focus.requestFocus() } }
         val keys = remember { DrivingKeys(viewModel) }
         // Another window gets the keys now, their release too.
         val window = LocalWindowInfo.current
         LaunchedEffect(window) { snapshotFlow { window.isWindowFocused }.collect { if (!it) keys.releaseAll() } }
-        val takeFocus = Modifier.pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
+        // At the start, and when the control with the focus is hidden: something must get the keys
+        LaunchedEffect(layout.panel, layout.isMenuShown, layout.view) { if (!keys.hasFocus) takeFocus() }
 
-        MaterialTheme {
-            BoxWithConstraints(
-                Modifier.fillMaxSize()
-                    .then(keys.receiver)
-                    .focusRequester(focus)
-                    .focusable(),
-            ) {
-                val parametersWidth = max(maxWidth * PARAMETERS_WIDTH_SHARE, PARAMETERS_MIN_WIDTH)
-                val lidarHeight = max(maxHeight - NAVIGATION_HEIGHT, MIN_CANVAS_HEIGHT)
-                val mapHeight = max(maxHeight - MAP_CONTROLS_HEIGHT, MIN_CANVAS_HEIGHT)
-                Row {
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        LidarCanvas(
-                            state.view,
-                            state.sensorRays,
-                            state.detections,
-                            takeFocus.heightIn(max = lidarHeight).testTag("lidar"),
+        val isKeyboard = remember { mutableStateOf(false) }
+        LidarTheme(if (layout.isDark) DarkColors else LightColors) {
+            CompositionLocalProvider(LocalKeyboardFocus provides isKeyboard) {
+                Row(
+                    Modifier.fillMaxSize()
+                        .background(LidarTheme.colors.surface)
+                        .trackKeyboardFocus(isKeyboard)
+                        .then(keys.receiver)
+                        .focusRequester(focus)
+                        .focusable(),
+                ) {
+                    Menu(layout, goal, keys, state.isTrajectoryVisible)
+                    Column(Modifier.weight(1f)) {
+                        Header(layout)
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                            Views(layout.view, state, goal, takeFocus)
+                            Toast(message)
+                        }
+                        Footer(
+                            state.position,
+                            state.goal,
+                            state.plannedPath,
+                            state.movement,
+                            viewModel::toggleMoveToGoal,
                         )
-                        NavigationPanel(state, viewModel, keys.typingIn("goal"))
-                    }
-                    Column(
-                        Modifier.weight(0.75f).verticalScroll(rememberScrollState()).padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        MiniMap(state, takeFocus.padding(bottom = 16.dp).heightIn(max = mapHeight).testTag("map"))
-                        MapPanel(state.isTrajectoryVisible, viewModel)
-                    }
-                    Box(
-                        Modifier
-                            .width(parametersWidth)
-                            .verticalScroll(rememberScrollState())
-                            .testTag("parameters"),
-                    ) {
-                        LidarParametersPanel(viewModel, keys::typingIn)
                     }
                 }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    Toast(message)
+            }
+        }
+    }
+
+    /** The rail and the open panel. */
+    @Composable
+    private fun Menu(layout: WindowLayout, goal: GoalInput, keys: DrivingKeys, isTrajectoryVisible: Boolean) {
+        // Keeps what is typed in a panel while another one or none is open
+        val panels = rememberSaveableStateHolder()
+        if (!layout.isMenuShown) return
+        NavigationRail(layout)
+        val panel = layout.panel ?: return
+        panels.SaveableStateProvider(panel) {
+            SidePanel(panel.title, layout::hidePanel) {
+                when (panel) {
+                    Panel.DRIVE -> DrivePanel(goal, viewModel, keys)
+                    Panel.LIDAR -> LidarParametersPanel(viewModel, keys::typingIn)
+                    Panel.MAP -> MapPanel(isTrajectoryVisible, viewModel)
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun Views(view: ViewMode, state: SimulatorState, goal: GoalInput, takeFocus: () -> Unit) {
+        Row(Modifier.fillMaxSize()) {
+            if (view.hasMap) {
+                MapSection(state, goal::pick, Modifier.weight(1f).fillMaxHeight())
+            }
+            if (view.hasSensor) {
+                val border = if (view.hasMap) Modifier.edgeLine(Edge.START, LidarTheme.colors.line) else Modifier
+                SensorSection(
+                    state.view,
+                    state.seenArea,
+                    state.sensorRays,
+                    state.detections,
+                    onClick = takeFocus,
+                    Modifier.weight(1f).fillMaxHeight().then(border),
+                )
             }
         }
     }

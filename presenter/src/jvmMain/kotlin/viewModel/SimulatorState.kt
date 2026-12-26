@@ -18,7 +18,9 @@ internal data class SimulatorState(
     val location: Location? = null,
     /** Measuring rays up to the wall they hit, world coordinates. */
     val worldRays: List<Ray> = emptyList(),
-    /** Displayed rays, sensor coordinates. */
+    /** The outline of what the sensor sees within the visible range, sensor coordinates. */
+    val seenArea: List<Point> = emptyList(),
+    /** Borders of the sectors up to the end of the seen area, sensor coordinates. */
     val sensorRays: List<Ray> = emptyList(),
     /** Detected obstacle segments, sensor coordinates. */
     val detections: List<Line> = emptyList(),
@@ -29,8 +31,8 @@ internal data class SimulatorState(
 )
 
 internal enum class Movement(val buttonText: String) {
-    STOPPED("Start move"),
-    MOVING("Stop move"),
+    STOPPED("Go to goal"),
+    MOVING("Stop"),
 }
 
 /** [id] makes two equal texts two different messages, so each one is shown. */

@@ -15,7 +15,9 @@ import viewModel.SimulatorViewModel
 internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
     private val held = mutableSetOf<Movements>()
 
-    private var hasFocus = false
+    /** Whether the keys come to the window at all: not if the control with the focus is gone. */
+    var hasFocus = false
+        private set
     private val typing = mutableSetOf<String>()
     private val isEnabled get() = hasFocus && typing.isEmpty()
 
@@ -25,7 +27,7 @@ internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
         if (!isEnabled) releaseAll()
     }
 
-    /** Goes to the text field with this name, or to a group of them: typing there never moves the robot. */
+    /** Goes to the text field with this name: typing there never moves the robot. */
     fun typingIn(field: String) = Modifier.onFocusChanged {
         if (it.hasFocus) typing.add(field) else typing.remove(field)
         if (!isEnabled) releaseAll()

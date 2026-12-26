@@ -207,10 +207,10 @@ internal class SimulatorViewModelTest {
         viewModel.toggleMoveToGoal()
 
         val state = awaitState(viewModel) {
-            viewModel.message.value?.text == "Path to goal not exist" && it.movement == Movement.STOPPED
+            viewModel.message.value?.text == "No path to this goal" && it.movement == Movement.STOPPED
         }
-        assertEquals("Start move", state.movement.buttonText)
-        assertEquals(listOf("Start move", "Stop move"), Movement.entries.map { it.buttonText })
+        assertEquals("Go to goal", state.movement.buttonText)
+        assertEquals(listOf("Go to goal", "Stop"), Movement.entries.map { it.buttonText })
     }
 
     @Test
@@ -305,7 +305,7 @@ internal class SimulatorViewModelTest {
         viewModel.setGoal("1", "2")
 
         viewModel.setGoal("1.5", "2")
-        awaitState { viewModel.message.value?.text == "Incorrect goal coordinate" && it.goal == Point(1, 2) }
+        awaitState { viewModel.message.value?.text == "Enter whole numbers for X and Y" && it.goal == Point(1, 2) }
         viewModel.setGoal("3", "")
 
         awaitState { viewModel.message.value?.id == 2L && it.goal == Point(1, 2) }
