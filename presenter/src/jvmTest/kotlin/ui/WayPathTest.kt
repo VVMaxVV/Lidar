@@ -2,17 +2,27 @@ package ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.junit4.createComposeRule
 import model.Point
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import util.Viewport
 
 internal class WayPathTest {
-    private val way = WayPath()
+    // Paths can be made only after Compose has started
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val way by lazy { WayPath() }
     private val points = listOf(Point(0, 0), Point(10, 5))
     private val viewport = Viewport(Offset(100f, 100f), scale = 2f)
+
+    @Before
+    fun setUp() = rule.setContent {}
 
     @Test
     fun `GIVEN the same points and viewport THEN the path is not built again`() {
