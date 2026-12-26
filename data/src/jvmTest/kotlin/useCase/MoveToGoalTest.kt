@@ -89,6 +89,51 @@ internal class MoveToGoalTest {
     }
 
     @Test
+    fun `GIVEN large location that is not known yet THEN the robot finds a way to every part of it`() {
+        val goals = listOf(
+            // The corners
+            Point(-85, 85),
+            Point(85, 85),
+            Point(85, -85),
+            Point(-85, -85),
+            // On the other sides of the walls around the start, the last one is the longest search for a way
+            Point(20, 5),
+            Point(15, -5),
+            Point(-87, 22),
+            // Inside the room below the start, and beside a wall in it
+            Point(0, -30),
+            Point(15, -15),
+            // Dead ends and passages between boxes
+            Point(-55, 85),
+            Point(-35, -85),
+            Point(65, 70),
+            Point(75, 85),
+            Point(80, 15),
+        )
+        for (goal in goals) {
+            simulator.run {
+                simulator.start(FOURTH, Point(0, 0))
+
+                assertReached(goal)
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN goal in a closed room of a large location THEN there is no path`() {
+        // A box, and a room at the outer wall, which has to be seen first
+        for (goal in listOf(Point(42, 65), Point(-10, 70))) {
+            assertThrows(PathNotExistException::class.java) {
+                simulator.run {
+                    simulator.start(FOURTH, Point(0, 0))
+                    simulator.drive(goal)
+                }
+            }
+            simulator.checkSteps()
+        }
+    }
+
+    @Test
     fun `GIVEN goal that is too far to search THEN it is told`() {
         assertThrows(GoalTooFarException::class.java) {
             simulator.run {

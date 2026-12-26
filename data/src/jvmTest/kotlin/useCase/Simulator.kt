@@ -37,6 +37,7 @@ import kotlin.time.TimeSource
 internal const val FIRST = 0
 internal const val SECOND = 1
 internal const val THIRD = 2
+internal const val FOURTH = 3
 
 internal val defaultLidar = LidarConfiguration(16, 48.0, 50.0)
 
