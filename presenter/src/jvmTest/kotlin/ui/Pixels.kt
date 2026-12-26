@@ -33,7 +33,7 @@ internal class Pixels(image: ImageBitmap) {
 
     fun hasText(color: Color) = all.any { it.isNear(color) }
 
-    /** Whether the [color] fills a square of 3x3 pixels: an edge of a letter is thinner. */
+    /** Whether the [color] fills a square of 3x3 pixels: the smooth edge of a letter is thinner. */
     fun hasSpot(color: Color) = (1 until map.height - 1).any { y ->
         (1 until map.width - 1).any { x ->
             map[x, y] == color && (-1..1).all { dy -> (-1..1).all { dx -> map[x + dx, y + dy] == color } }

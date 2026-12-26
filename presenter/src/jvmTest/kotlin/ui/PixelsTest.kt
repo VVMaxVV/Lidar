@@ -30,7 +30,7 @@ internal class PixelsTest {
     }
 
     @Test
-    fun `no letter is taken for a spot or a line`() {
+    fun `the smooth edge of a letter is not taken for a spot or a line`() {
         val pixels = pixelsOf {
             Column {
                 listOf(LidarTheme.body, LidarTheme.strong, LidarTheme.title, LidarTheme.small).forEach {
@@ -40,8 +40,13 @@ internal class PixelsTest {
         }
 
         assertTrue(pixels.hasText(COLOR))
-        assertFalse(pixels.hasSpot(COLOR))
-        assertFalse(pixels.hasLine(COLOR))
+        // A thick letter can have a spot of its own color, but not of the colors between it and the background
+        val edges = pixels.all.distinct() - COLOR - pixels.all.last()
+        assertTrue(edges.isNotEmpty())
+        edges.forEach {
+            assertFalse("A spot of ${it.hex}", pixels.hasSpot(it))
+            assertFalse("A line of ${it.hex}", pixels.hasLine(it))
+        }
     }
 
     @Test
