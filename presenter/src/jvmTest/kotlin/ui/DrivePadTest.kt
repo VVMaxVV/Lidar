@@ -9,7 +9,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -99,6 +101,8 @@ internal class DrivePadTest {
         }
         app.waitABit()
 
+        // The focus is elsewhere, so the hidden button does not take it away from the keys, which would stop the robot
+        rule.onNodeWithTag("map").onParent().requestFocus()
         rule.onNodeWithText("Hide menu").performSemanticsAction(SemanticsActions.OnClick)
         app.waitABit()
 

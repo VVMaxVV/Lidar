@@ -82,12 +82,9 @@ private fun PadKey(button: PadButton, viewModel: SimulatorViewModel, modifier: M
                     // Takes the focus from a text field, so that the keys work after the click too
                     focus.requestFocus()
                     viewModel.press(button.movement, ControlSource.PAD)
-                    // Also when the button is removed while it is held
-                    try {
-                        waitForUpOrCancellation()
-                    } finally {
-                        viewModel.release(button.movement, ControlSource.PAD)
-                    }
+                    // Ends also when the mouse leaves the button or the button is hidden
+                    waitForUpOrCancellation()
+                    viewModel.release(button.movement, ControlSource.PAD)
                 }
             }
             .onKeyEvent {
