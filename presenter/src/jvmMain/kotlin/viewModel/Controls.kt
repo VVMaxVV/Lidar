@@ -9,19 +9,26 @@ import kotlin.time.TimeSource
 /** A shorter tap counts as this long, so that it always moves the robot. */
 private val MIN_HOLD = 50.milliseconds
 
+/** What holds a control down. The same one can be held by both together. */
+internal enum class ControlSource { KEYBOARD, PAD }
+
 /** The controls that are held down now. */
 internal class Controls(private val timeSource: TimeSource) {
-    private class Hold(val since: TimeMark, var isReleased: Boolean = false, var isUsed: Boolean = false)
+    private class Hold(val since: TimeMark, var isUsed: Boolean = false) {
+        val sources = mutableSetOf<ControlSource>()
+        val isReleased get() = sources.isEmpty()
+    }
 
     private val holds = mutableMapOf<Movements, Hold>()
 
-    fun press(movement: Movements) {
+    fun press(movement: Movements, source: ControlSource) {
         // A new press after a release is a new tap with its own shortest time
         if (holds[movement]?.isReleased != false) holds[movement] = Hold(timeSource.markNow())
+        holds.getValue(movement).sources.add(source)
     }
 
-    fun release(movement: Movements) {
-        holds[movement]?.isReleased = true
+    fun release(movement: Movements, source: ControlSource) {
+        holds[movement]?.sources?.remove(source)
     }
 
     fun releaseAll() = holds.clear()

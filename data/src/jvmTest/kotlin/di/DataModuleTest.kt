@@ -1,7 +1,10 @@
 package di
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import model.ExploredCells
 import model.LidarConfiguration
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -27,8 +30,14 @@ import useCase.SetupLidarConfigurationUseCase
 internal class DataModuleTest {
     private class FakePathRepository : PathRepository {
         val obstacles = mutableListOf<Point>()
+        override fun getAlgorithms() = setOf(PathAlgorithm.DEFAULT)
+        override fun getAlgorithm() = PathAlgorithm.DEFAULT
+        override fun setAlgorithm(algorithm: PathAlgorithm) = Unit
+        override fun getAlgorithmRevision() = 0
         override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) =
             listOf(start.currentCoordinates, goal)
+        override fun getExploredCells() = MutableStateFlow<ExploredCells?>(null)
+        override fun forgetSearch() = Unit
         override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) = start
         override fun isWayClear(from: Point, to: Point) = true
         override fun getClearance(from: Point, to: Point) = Double.POSITIVE_INFINITY

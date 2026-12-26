@@ -4,6 +4,7 @@ import exception.GoalPointNotDefinedException
 import exception.GoalTooFarException
 import exception.PathNotExistException
 import exception.RobotStuckException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -25,14 +27,17 @@ import mapper.DistanceToCollisionMapper
 import model.LidarConfiguration
 import model.Line
 import model.Location
+import model.PathAlgorithm
 import model.Point
 import model.Ray
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
 import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
+import useCase.GetExploredCellsUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
+import useCase.GetPathAlgorithmsUseCase
 import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
@@ -40,22 +45,30 @@ import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
+import useCase.SetPathAlgorithmUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
-import util.consts.DefaultValues
 
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
-    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
+    val isPlannedPathVisible: Boolean = true,
+    val areExploredCellsVisible: Boolean = false,
+    val algorithm: PathAlgorithm = PathAlgorithm.DEFAULT,
     val movement: Movement = Movement.STOPPED,
     val location: Location,
 )
 
 /** A view together with the displayed rays built for it. */
-private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
+private data class Sensor(val view: LidarConfiguration? = null, val rays: List<Ray> = emptyList())
 
-private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
+private data class Scan(
+    val view: LidarConfiguration?,
+    val worldRays: List<Ray>,
+    val seenArea: List<Point>,
+    val sensorRays: List<Ray>,
+    val detections: List<Line>,
+)
 
 /** The way of the robot behind it and in front of it. */
 private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point>)
@@ -63,6 +76,7 @@ private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point
 internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
+    private val setPathAlgorithmUseCase: SetPathAlgorithmUseCase,
     private val setSampleLocationUseCase: SetSampleLocationUseCase,
     private val setupLidarConfigurationUseCase: SetupLidarConfigurationUseCase,
     private val driveUseCase: DriveUseCase,
@@ -76,13 +90,23 @@ internal class SimulatorViewModel(
     getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
+    getPathAlgorithmsUseCase: GetPathAlgorithmsUseCase,
     getPlannedPathUseCase: GetPlannedPathUseCase,
+    getExploredCellsUseCase: GetExploredCellsUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
     /** The locations that can be selected, the first one is selected at start. */
     val locations: List<Location> = getLocationsUseCase.execute()
 
+    /** The algorithms that can be selected, the others are not implemented yet. */
+    val algorithms: Set<PathAlgorithm> = getPathAlgorithmsUseCase.execute()
+
     private val settings = MutableStateFlow(UiSettings(location = locations.first()))
+
+    private val lidarSettings = MutableStateFlow(LidarSettings())
+
+    /** What the user has set. The lidar follows a moment later, [state] shows what it has measured with. */
+    val lidar: StateFlow<LidarSettings> = lidarSettings
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -100,15 +124,23 @@ internal class SimulatorViewModel(
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays.
-    private val sensor = settings
-        .map { it.view }
-        .distinctUntilChanged()
-        .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
+    private val visibleRange = lidarSettings.map { it.visible }.distinctUntilChanged()
 
-    private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
-        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
-        val worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) }
-        Scan(sensor, worldRays, detections)
+    /** The last one that was shown. Only [scan] uses it. */
+    private var sensor = Sensor()
+
+    // The view comes from the scan itself, because the settings may already be newer.
+    private val scan = combine(getScanResultUseCase.execute(), visibleRange) { result, visibleRange ->
+        val view = result.configuration?.copy(maxRange = visibleRange.toDouble())
+        if (view != sensor.view) sensor = Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty())
+        val seenArea = view?.let { distanceToCollisionMapper.toSeenArea(result.measurements, it) }.orEmpty()
+        Scan(
+            view = view,
+            worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) },
+            seenArea = seenArea,
+            sensorRays = distanceToCollisionMapper.cutAtSeenArea(sensor.rays, seenArea),
+            detections = view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty(),
+        )
     }
 
     private val ways = combine(getTrajectoryUseCase.execute(), getPlannedPathUseCase.execute(), ::Ways)
@@ -129,54 +161,66 @@ internal class SimulatorViewModel(
             plannedPath = if (ui.movement == Movement.MOVING) ways.plannedPath else emptyList(),
             location = ui.location,
             worldRays = scan.worldRays,
-            sensorRays = scan.sensor.rays,
+            seenArea = scan.seenArea,
+            sensorRays = scan.sensorRays,
             detections = scan.detections,
-            view = scan.sensor.view,
+            view = scan.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
+            isPlannedPathVisible = ui.isPlannedPathVisible,
+            areExploredCellsVisible = ui.areExploredCellsVisible,
+            algorithm = ui.algorithm,
             movement = ui.movement,
         )
     }
         .catch { showError("The picture is frozen, restart the app", it) }
         .stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
+    /**
+     * The cells that the search of the present path has looked at, empty while the autopilot does not drive.
+     * They are not in [state], because they are collected only while somebody follows this flow.
+     */
+    val exploredCells: StateFlow<List<Point>> = combine(
+        getExploredCellsUseCase.execute(),
+        settings.map { it.movement }.distinctUntilChanged(),
+    ) { cells, movement -> cells?.takeIf { movement == Movement.MOVING }?.centres.orEmpty() }
+        .flowOn(dispatcher)
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
+
     init {
-        // The same values the parameters panel starts with.
-        setupConfiguration(
-            DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
-            DefaultValues.DEFAULT_HORIZONTAL_FOV.toDouble(),
-            DefaultValues.DEFAULT_MEASURE_RAY_LENGTH.toDouble(),
-            DefaultValues.DEFAULT_APPARENT_RAY_LENGTH.toDouble(),
-        )
+        // A dragged slider changes the settings faster than the lidar scans: only the last ones count then.
+        scope.launch {
+            lidarSettings.map { it.configuration }
+                .distinctUntilChanged()
+                .collect(::setupLidar)
+        }
         scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
-    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
-        val config: LidarConfiguration
-        val view: LidarConfiguration
+    /** An error is only shown, so the next change of the settings works again. */
+    private suspend fun setupLidar(configuration: LidarConfiguration) {
         try {
-            config = LidarConfiguration(numberOfSectors, horizontalFov, measuredRange)
-            view = config.copy(maxRange = visibleRange)
-        } catch (_: IllegalArgumentException) {
-            showMessage("Incorrect lidar configuration")
-            return
-        }
-        scope.launch {
-            setupLidarConfigurationUseCase.execute(config)
-            settings.update { it.copy(view = view) }
+            setupLidarConfigurationUseCase.execute(configuration)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            showError("Unexpected error", e)
         }
     }
 
+    /** Shown at once and applied to the lidar as soon as it is free. */
+    fun changeLidar(change: (LidarSettings) -> LidarSettings) = lidarSettings.update(change)
+
     /** A control is pressed. It moves the robot until it is released, and takes over from the autopilot. */
-    fun press(movement: Movements) {
+    fun press(movement: Movements, source: ControlSource = ControlSource.KEYBOARD) {
         scope.launch {
             stopAutopilot()
-            controls.press(movement)
+            controls.press(movement, source)
             if (drive?.isActive != true) drive = scope.launch { driveUseCase.execute(controls::getMotion) }
         }
     }
 
-    fun release(movement: Movements) {
-        scope.launch { controls.release(movement) }
+    fun release(movement: Movements, source: ControlSource = ControlSource.KEYBOARD) {
+        scope.launch { controls.release(movement, source) }
     }
 
     /** Stops the manual driving at once, when the keys can no longer be followed. */
@@ -192,14 +236,16 @@ internal class SimulatorViewModel(
         }
     }
 
-    fun setGoal(x: String, y: String) {
+    /** Returns false if the coordinates are not whole numbers, then the goal stays as it was. */
+    fun setGoal(x: String, y: String): Boolean {
         val goalX = x.toIntOrNull()
         val goalY = y.toIntOrNull()
         if (goalX == null || goalY == null) {
-            showMessage("Incorrect goal coordinate")
-        } else {
-            scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
+            showMessage("Enter whole numbers for X and Y")
+            return false
         }
+        scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
+        return true
     }
 
     fun toggleMoveToGoal() {
@@ -215,9 +261,9 @@ internal class SimulatorViewModel(
         drive = scope.launch {
             try {
                 moveToGoalUseCase.execute()
-                showMessage("Destination reached")
+                showMessage("Goal reached")
             } catch (_: PathNotExistException) {
-                showMessage("Path to goal not exist")
+                showMessage("No path to this goal")
             } catch (_: GoalPointNotDefinedException) {
                 showMessage("Goal point not defined")
             } catch (_: GoalTooFarException) {
@@ -245,7 +291,19 @@ internal class SimulatorViewModel(
         settings.update { it.copy(movement = Movement.STOPPED) }
     }
 
-    fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
+    fun showTrajectory(isVisible: Boolean) = settings.update { it.copy(isTrajectoryVisible = isVisible) }
+
+    fun selectAlgorithm(algorithm: PathAlgorithm) {
+        if (algorithm !in algorithms) return
+        scope.launch {
+            setPathAlgorithmUseCase.execute(algorithm)
+            settings.update { it.copy(algorithm = algorithm) }
+        }
+    }
+
+    fun showPlannedPath(isVisible: Boolean) = settings.update { it.copy(isPlannedPathVisible = isVisible) }
+
+    fun showExploredCells(isVisible: Boolean) = settings.update { it.copy(areExploredCellsVisible = isVisible) }
 
     fun clearTrajectory() {
         scope.launch { clearTrajectoryUseCase.execute() }

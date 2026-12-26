@@ -2,6 +2,8 @@ package useCase
 
 import di.dataModule
 import di.domainModule
+import factory.PathFactories
+import factory.PathFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import model.LidarConfiguration
 import model.Line
 import model.Motion
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Robot
@@ -41,8 +44,12 @@ internal const val FOURTH = 3
 
 internal val defaultLidar = LidarConfiguration(16, 48.0, 50.0)
 
-/** The real modules in virtual time. Remembers every position and scan of the robot. */
-internal class Simulator {
+/**
+ * The real modules in virtual time. Remembers every position and scan of the robot.
+ *
+ * @param factories replace the real path algorithms
+ */
+internal class Simulator(factories: Map<PathAlgorithm, PathFactory>? = null) {
     class Moment(val time: Duration, val position: Position) {
         val point get() = position.currentCoordinates
     }
@@ -84,6 +91,7 @@ internal class Simulator {
                 single<CurrentPositionRepository> { RecordingPositions() }
                 single<LidarDataRepository> { RecordingScans() }
                 single<PlannedPathRepository> { RecordingPlans() }
+                if (factories != null) single { PathFactories(factories) }
                 single<PathRepository> { CountingPaths(PathRepositoryImpl(get(), get())) }
             },
         )

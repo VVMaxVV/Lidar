@@ -2,25 +2,24 @@ package util
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import model.Point
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 internal class ViewportTest {
-    @Test
-    fun `GIVEN centered viewport THEN world origin is in the middle and Y points up`() {
-        val viewport = Viewport.centered(Size(400f, 400f), halfExtent = 50f)
+    private val viewport = Viewport.centeredAt(Point(10, 20), Size(400f, 300f), scale = 5f)
 
-        assertEquals(Offset(200f, 200f), viewport.toScreen(Offset(0f, 0f)))
-        assertEquals(Offset(400f, 0f), viewport.toScreen(Offset(50f, 50f)))
-        assertEquals(Offset(0f, 400f), viewport.toScreen(Offset(-50f, -50f)))
+    @Test
+    fun `GIVEN a center THEN it is in the middle and Y points up`() {
+        assertEquals(Offset(200f, 150f), viewport.toScreen(Point(10, 20)))
+        assertEquals(Offset(250f, 100f), viewport.toScreen(Point(20, 30)))
+        assertEquals(viewport.origin, viewport.toScreen(Point(0, 0)))
     }
 
     @Test
-    fun `GIVEN sensor viewport THEN sensor is at the bottom centre`() {
-        val viewport = Viewport.sensor(Size(600f, 400f), halfWidth = 20f, depth = 40f)
-
-        assertEquals(Offset(300f, 400f), viewport.toScreen(Offset(0f, 0f)))
-        assertEquals(Offset(0f, 0f), viewport.toScreen(Offset(-20f, 40f)))
-        assertEquals(Offset(600f, 200f), viewport.toScreen(Offset(20f, 20f)))
+    fun `GIVEN a place on the screen THEN its world point is found`() {
+        listOf(Point(10, 20), Point(-3, 7), Point(0, 0)).forEach {
+            assertEquals(it, viewport.toWorld(viewport.toScreen(it)))
+        }
     }
 }

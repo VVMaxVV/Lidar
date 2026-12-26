@@ -182,7 +182,7 @@ internal class DrivingTest {
         waitUntilIdle()
 
         assertEquals(Point(0, 15), point)
-        assertEquals("Destination reached", viewModel.message.value?.text)
+        assertEquals("Goal reached", viewModel.message.value?.text)
         assertEquals(Movement.STOPPED, state.movement)
     }
 
@@ -228,7 +228,7 @@ internal class DrivingTest {
         waitUntilIdle()
 
         assertEquals(state.goal, point)
-        assertEquals("Destination reached", viewModel.message.value?.text)
+        assertEquals("Goal reached", viewModel.message.value?.text)
     }
 
     @Test

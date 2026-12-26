@@ -2,7 +2,9 @@ package mapper
 
 import model.LidarConfiguration
 import model.Line
+import model.Measurement
 import model.Point
+import model.Ray
 import model.sealedClass.DistanceToCollision
 import model.sealedClass.DistanceToCollision.OutOfBound
 import model.sealedClass.DistanceToCollision.WithinMeasurement
@@ -42,5 +44,28 @@ internal class DistanceToCollisionMapperTest {
 
         // The last sector: from 135 to 180 degrees
         assertLine(Point(0, 0).atDistance(29.0, 180.0), Point(0, 0).atDistance(29.0, 135.0), lines.single())
+    }
+
+    @Test
+    fun `GIVEN a wall and a free way THEN the seen area ends at the wall and at the visible range`() {
+        val view = LidarConfiguration(2, 90.0, 30.0)
+        val robot = Point(7, 7)
+        val hit = Measurement(Ray(robot, Point(7, 57)), Point(7, 17), WithinMeasurement(10.0))
+        val miss = Measurement(Ray(robot, Point(7, 57)), null, OutOfBound)
+        val mapper = DistanceToCollisionMapper()
+
+        val area = mapper.toSeenArea(listOf(hit, miss), view)
+
+        val sensor = Point(0, 0)
+        val expected = listOf(10.0 to 45.0, 10.0 to 90.0, 30.0 to 90.0, 30.0 to 135.0)
+        assertEquals(4, area.size)
+        expected.zip(area).forEach { (place, point) ->
+            assertEquals(0.0, sensor.atDistance(place.first, place.second).getDistance(point), 1e-9)
+        }
+
+        // The middle border goes as far as its free sector
+        val borders = listOf(45.0, 90.0, 135.0).map { Ray(sensor, sensor.atDistance(30.0, it)) }
+        assertEquals(listOf(area[0], area[2], area[3]), mapper.cutAtSeenArea(borders, area).map { it.end })
+        assertEquals(borders, mapper.cutAtSeenArea(borders, emptyList()))
     }
 }

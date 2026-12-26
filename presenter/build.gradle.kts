@@ -15,7 +15,6 @@ kotlin {
             implementation(project(":core"))
             implementation(project(":domain"))
             implementation(compose.desktop.currentOs)
-            implementation(libs.material.icons.extended)
         }
     }
 }
@@ -27,6 +26,7 @@ tasks.named<Test>("jvmTest") {
     if (label == null) {
         exclude("**/benchmark/**")
     } else {
+        include("**/benchmark/**")
         outputs.upToDateWhen { false }
         forkEvery = 1
         jvmArgs("-Xms512m", "-Xmx512m", "-XX:+EnableDynamicAgentLoading")

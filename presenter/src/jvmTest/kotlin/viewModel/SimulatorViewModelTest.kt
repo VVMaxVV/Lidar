@@ -1,5 +1,6 @@
 package viewModel
 
+import AllAlgorithms
 import di.dataModule
 import di.domainModule
 import di.presenterModule
@@ -11,8 +12,12 @@ import exception.RobotStuckException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withContext
@@ -20,6 +25,7 @@ import model.LidarConfiguration
 import model.Line
 import model.Location
 import model.Motion
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Ray
@@ -32,11 +38,16 @@ import org.junit.Test
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import repository.LidarDataRepository
 import repository.LocationRepository
+import repository.PathRepository
 import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import useCase.ScanUseCase
+import useCase.SetupLidarConfigurationUseCase
+import kotlin.math.atan2
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -91,19 +102,105 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
-    fun `GIVEN impossible lidar parameters THEN a message is shown and the next ones work`() {
+    fun `GIVEN changed lidar parameters THEN they are applied`() {
         awaitState { it.view != null }
-        viewModel.setupConfiguration(0, 48.0, 50.0, 45.0)
-        assertEquals(defaultView, awaitState { viewModel.message.value?.text == "Incorrect lidar configuration" }.view)
-        viewModel.setupConfiguration(16, 48.0, 50.0, visibleRange = 0.0)
-        assertEquals(defaultView, awaitState { viewModel.message.value?.id == 2L }.view)
 
-        viewModel.setupConfiguration(8, 48.0, 50.0, 40.0)
+        viewModel.changeLidar { LidarSettings(sectors = 8, fov = 48, visible = 40, measured = 50) }
 
         val state = awaitState { it.view?.sectors == 8 && it.worldRays.size == 8 }
         assertEquals(LidarConfiguration(8, 48.0, 40.0), state.view)
         // The borders of 8 sectors
         assertEquals(9, state.sensorRays.size)
+    }
+
+    @Test
+    fun `GIVEN changes faster than the lidar THEN only the last one is applied`() {
+        val applied = mutableListOf<LidarConfiguration>()
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        applied += configuration
+                        delay(10.milliseconds)
+                    }
+                }
+            }
+        }
+        scheduler.runCurrent()
+
+        // While the first one is still being applied
+        (1..150).forEach { range -> viewModel.changeLidar { it.copy(measured = range) } }
+        awaitState(viewModel) { viewModel.lidar.value.measured == 150 }
+        assertEquals(listOf(50.0, 150.0), applied.map { it.maxRange })
+
+        // Only the picture depends on the visible range
+        viewModel.changeLidar { it.copy(visible = 10) }
+        awaitState(viewModel) { true }
+        assertEquals(2, applied.size)
+    }
+
+    @Test
+    fun `GIVEN a change that the lidar fails on THEN a message is shown and the next one works`() {
+        val applied = mutableListOf<Int>()
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        if (configuration.sectors == 8) error("broken")
+                        applied += configuration.sectors
+                    }
+                }
+            }
+        }
+        awaitState(viewModel) { true }
+
+        viewModel.changeLidar { it.copy(sectors = 8) }
+        awaitState(viewModel) { viewModel.message.value?.text == "Unexpected error: broken" }
+        viewModel.changeLidar { it.copy(sectors = 9) }
+        awaitState(viewModel) { true }
+
+        assertEquals(listOf(16, 9), applied)
+    }
+
+    @Test
+    fun `GIVEN the lidar changes during a drive THEN every picture belongs to one configuration`() {
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    // Slow, so the settings change and the robot scans by itself in the meantime
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        delay(5.milliseconds)
+                        get<LidarDataRepository>().setConfiguration(configuration)
+                        delay(5.milliseconds)
+                        get<ScanUseCase>().execute()
+                    }
+                }
+            }
+        }
+        val pictures = mutableListOf<SimulatorState>()
+        val collecting = CoroutineScope(StandardTestDispatcher(scheduler))
+            .launch { viewModel.state.collect(pictures::add) }
+        awaitState(viewModel) { it.view != null }
+        viewModel.press(Movements.MoveForward)
+
+        for (step in 0 until 40) {
+            viewModel.changeLidar { it.copy(sectors = 1 + step % 32, fov = 16 + step, visible = 5 + step) }
+            scheduler.advanceTimeBy(7.milliseconds)
+            scheduler.runCurrent()
+        }
+        collecting.cancel()
+
+        assertTrue(pictures.map { it.position }.distinct().size > 5)
+        assertTrue(pictures.map { it.view }.distinct().size > 20)
+        pictures.mapNotNull { state -> state.view?.let { state to it } }.forEach { (state, view) ->
+            assertEquals(view.sectors, state.worldRays.size)
+            assertEquals(2 * view.sectors, state.seenArea.size)
+            assertEquals(view.sectors + 1, state.sensorRays.size)
+            // The first and the last measuring ray are half a sector away from the edges
+            val rays = state.worldRays.map { ray -> atan2(ray.end.y - ray.start.y, ray.end.x - ray.start.x) }
+            val between = Math.toDegrees(rays.max() - rays.min())
+            assertEquals(view.horizontalFov - view.sectorAngle, between, 1e-6)
+        }
     }
 
     @Test
@@ -155,7 +252,7 @@ internal class SimulatorViewModelTest {
         awaitState(viewModel) { it.view == defaultView }
         isBroken = true
 
-        viewModel.setupConfiguration(8, 48.0, 50.0, 45.0)
+        viewModel.changeLidar { it.copy(sectors = 8) }
 
         awaitState(viewModel) {
             viewModel.message.value?.text == "The picture is frozen, restart the app: broken" && it.view == defaultView
@@ -171,6 +268,72 @@ internal class SimulatorViewModelTest {
 
         val state = awaitState(viewModel) { it.goal != null && it.movement == Movement.STOPPED }
         assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun `GIVEN a drive THEN the explored cells are collected only while somebody follows them`() {
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        awaitState { it.plannedPath.isNotEmpty() }
+        assertTrue(viewModel.exploredCells.value.isEmpty())
+
+        val follower = CoroutineScope(StandardTestDispatcher(scheduler))
+        follower.launch { viewModel.exploredCells.collect {} }
+        awaitState { viewModel.exploredCells.value.contains(Point(0, 15)) }
+
+        viewModel.toggleMoveToGoal()
+        awaitState { viewModel.exploredCells.value.isEmpty() }
+        viewModel.toggleMoveToGoal()
+        awaitState { viewModel.exploredCells.value.isNotEmpty() }
+        follower.cancel()
+        awaitState { viewModel.exploredCells.value.isEmpty() }
+    }
+
+    @Test
+    fun `GIVEN the settings of the map THEN the state has them`() {
+        awaitState { it.isPlannedPathVisible && !it.areExploredCellsVisible && it.algorithm == PathAlgorithm.A_STAR }
+
+        viewModel.showPlannedPath(false)
+        viewModel.showExploredCells(true)
+
+        awaitState { !it.isPlannedPathVisible && it.areExploredCellsVisible }
+    }
+
+    @Test
+    fun `GIVEN an algorithm that is not implemented THEN it cannot be selected`() {
+        assertEquals(setOf(PathAlgorithm.A_STAR), viewModel.algorithms)
+        viewModel.setGoal("0", "15")
+
+        viewModel.selectAlgorithm(PathAlgorithm.D_STAR_LITE)
+        viewModel.toggleMoveToGoal()
+
+        awaitState { it.algorithm == PathAlgorithm.A_STAR && it.plannedPath.isNotEmpty() }
+        assertNull(viewModel.message.value)
+        viewModel.toggleMoveToGoal()
+    }
+
+    @Test
+    fun `GIVEN a drive WHEN another algorithm is selected THEN it goes on, and the choice stays after it`() {
+        val viewModel = viewModel { single<PathRepository> { AllAlgorithms(get()) } }
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        val before = awaitState(viewModel) { it.plannedPath.isNotEmpty() }.position!!.currentCoordinates
+
+        viewModel.selectAlgorithm(PathAlgorithm.D_STAR_LITE)
+
+        val isSelected = { state: SimulatorState -> state.algorithm == PathAlgorithm.D_STAR_LITE }
+        awaitState(viewModel) {
+            isSelected(it) &&
+                it.movement == Movement.MOVING &&
+                it.plannedPath.isNotEmpty() &&
+                it.position!!.currentCoordinates.getDistance(before) > 0.1
+        }
+        viewModel.setGoal("0", "10")
+        awaitState(viewModel) { isSelected(it) && it.movement == Movement.MOVING }
+        viewModel.toggleMoveToGoal()
+        awaitState(viewModel) { isSelected(it) && it.movement == Movement.STOPPED }
+        viewModel.setLocation(viewModel.locations.last())
+        awaitState(viewModel) { isSelected(it) && it.location == viewModel.locations.last() }
     }
 
     @Test
@@ -207,10 +370,10 @@ internal class SimulatorViewModelTest {
         viewModel.toggleMoveToGoal()
 
         val state = awaitState(viewModel) {
-            viewModel.message.value?.text == "Path to goal not exist" && it.movement == Movement.STOPPED
+            viewModel.message.value?.text == "No path to this goal" && it.movement == Movement.STOPPED
         }
-        assertEquals("Start move", state.movement.buttonText)
-        assertEquals(listOf("Start move", "Stop move"), Movement.entries.map { it.buttonText })
+        assertEquals("Go to goal", state.movement.buttonText)
+        assertEquals(listOf("Go to goal", "Stop"), Movement.entries.map { it.buttonText })
     }
 
     @Test
@@ -242,7 +405,7 @@ internal class SimulatorViewModelTest {
 
     @Test
     fun `GIVEN a ray that reaches no wall THEN it has its full length`() {
-        viewModel.setupConfiguration(1, 48.0, 5.0, 45.0)
+        viewModel.changeLidar { it.copy(sectors = 1, measured = 5) }
 
         val ray = awaitState { it.worldRays.size == 1 }.worldRays.single()
 
@@ -305,19 +468,19 @@ internal class SimulatorViewModelTest {
         viewModel.setGoal("1", "2")
 
         viewModel.setGoal("1.5", "2")
-        awaitState { viewModel.message.value?.text == "Incorrect goal coordinate" && it.goal == Point(1, 2) }
+        awaitState { viewModel.message.value?.text == "Enter whole numbers for X and Y" && it.goal == Point(1, 2) }
         viewModel.setGoal("3", "")
 
         awaitState { viewModel.message.value?.id == 2L && it.goal == Point(1, 2) }
     }
 
     @Test
-    fun `GIVEN the trajectory is toggled THEN it is hidden and shown again`() {
+    fun `GIVEN the trajectory is switched THEN it is hidden and shown again`() {
         assertTrue(awaitState { it.position != null }.isTrajectoryVisible)
 
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(false)
         awaitState { !it.isTrajectoryVisible }
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(true)
 
         awaitState { it.isTrajectoryVisible }
     }
@@ -326,7 +489,7 @@ internal class SimulatorViewModelTest {
     fun `GIVEN the autopilot drives THEN its path is shown even without the trajectory until it stops`() {
         val goal = Point(0, 15)
         viewModel.setGoal("0", "15")
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(false)
         awaitState { it.goal == goal && it.plannedPath.isEmpty() }
 
         val stops = listOf(
