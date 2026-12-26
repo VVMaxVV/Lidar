@@ -73,7 +73,7 @@ class MainWindowLayoutTest {
     fun `controls under the canvases are visible in a wide and low window`() =
         showWindow(WIDE_WIDTH, LOW_HEIGHT) { nodes ->
             // The last control under each canvas
-            listOf("Set goal by coordinate", "Set third sample location").forEach { label ->
+            listOf("Set goal by coordinate", "Set fourth sample location").forEach { label ->
                 val bottom = nodes.boundsOfText(label).bottom
                 assertTrue("'$label' ends at $bottom", bottom <= LOW_HEIGHT)
             }

@@ -55,7 +55,7 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
 ## Adding a location
 
-1. Create a text file in `data/src/jvmMain/resources/locations/`, for example `fourth.txt`.
+1. Create a text file in `data/src/jvmMain/resources/locations/`, for example `fifth.txt`.
 2. Write the location in this format. Each line is `key: value`, and `#` starts a comment:
 
    ```
