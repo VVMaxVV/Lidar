@@ -1,5 +1,7 @@
 package ui.theme
 
+import androidx.compose.foundation.DefaultContextMenuRepresentation
+import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +13,7 @@ import androidx.compose.material.darkColors
 import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,14 @@ internal fun LidarTheme(colors: LidarColors = LightColors, content: @Composable 
                 unhoverColor = colors.muted.copy(alpha = 0.4f),
                 hoverColor = colors.muted.copy(alpha = 0.8f),
             ),
+            LocalContextMenuRepresentation provides remember(colors) {
+                DefaultContextMenuRepresentation(
+                    backgroundColor = colors.surface,
+                    textColor = colors.ink,
+                    itemHoverColor = colors.soft,
+                    disabledTextColor = colors.muted,
+                )
+            },
             LocalTextStyle provides LidarTheme.body,
             content = content,
         )
