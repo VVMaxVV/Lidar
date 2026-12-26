@@ -26,6 +26,7 @@ tasks.named<Test>("jvmTest") {
     if (label == null) {
         exclude("**/benchmark/**")
     } else {
+        include("**/benchmark/**")
         outputs.upToDateWhen { false }
         forkEvery = 1
         jvmArgs("-Xms512m", "-Xmx512m", "-XX:+EnableDynamicAgentLoading")
