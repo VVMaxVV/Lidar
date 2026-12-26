@@ -68,6 +68,8 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
    The start must be at least 0.4 away from every wall, which is the radius of the robot.
    Make passages at least 2 units wide: the autopilot plans on a grid of 1x1 cells and may not find a narrower one.
+   Build the walls around (0, 0): it is the middle of the map, which shows at least 50 units to each side,
+   and more if the walls go further.
 
 3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the buttons.
    The first location is selected at start.

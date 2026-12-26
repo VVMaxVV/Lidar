@@ -2,6 +2,7 @@ package viewModel
 
 import model.LidarConfiguration
 import model.Line
+import model.Location
 import model.Point
 import model.Position
 import model.Ray
@@ -13,7 +14,9 @@ internal data class SimulatorState(
     val trajectory: List<Point> = emptyList(),
     /** Where the autopilot is going to drive from [position], empty while it does not drive. */
     val plannedPath: List<Point> = emptyList(),
-    /** Walls of the location, world coordinates. */
+    /** The whole location, the map shows all of it. */
+    val location: Location? = null,
+    /** Walls around the robot, world coordinates. */
     val walls: List<Line> = emptyList(),
     /** Measuring rays up to the wall they hit, world coordinates. */
     val worldRays: List<Ray> = emptyList(),

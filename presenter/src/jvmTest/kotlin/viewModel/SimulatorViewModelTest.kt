@@ -276,6 +276,17 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
+    fun `GIVEN a large location THEN the map gets all of it, also what is far from the robot`() {
+        assertEquals(viewModel.locations.first(), awaitState { it.position != null }.location)
+        val large = viewModel.locations[3]
+
+        viewModel.setLocation(large)
+
+        val state = awaitState { it.location == large }
+        assertTrue(large.walls.any { it !in state.walls })
+    }
+
+    @Test
     fun `GIVEN own locations THEN the first one is selected with its start position`() {
         val start = Position(Point(3, 4), TiltAngle.ofDegrees(90.0))
         val location = Location("own", listOf(Line(Point(-20, -20), Point(-20, 20))), start)

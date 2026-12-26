@@ -50,13 +50,15 @@ import util.consts.DefaultValues
 
 private const val MINI_MAP_RANGE = 50.0
 
+/** A new one for every location switch, so that walls are read again even at the same position. */
+private class Selection(val location: Location)
+
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    /** Grows with every location switch, so that walls are read again even at the same position. */
-    val location: Int = 0,
+    val selection: Selection,
 )
 
 /** A view together with the displayed rays built for it. */
@@ -65,7 +67,7 @@ private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
 private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
 
 /** A position together with the walls around it. */
-private data class Surroundings(val location: Int, val position: Position?, val walls: List<Line>)
+private data class Surroundings(val selection: Selection, val position: Position?, val walls: List<Line>)
 
 /** The way of the robot behind it and in front of it. */
 private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point>)
@@ -90,7 +92,10 @@ internal class SimulatorViewModel(
     getPlannedPathUseCase: GetPlannedPathUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
-    private val settings = MutableStateFlow(UiSettings())
+    /** The locations that can be selected, the first one is selected at start. */
+    val locations: List<Location> = getLocationsUseCase.execute()
+
+    private val settings = MutableStateFlow(UiSettings(selection = Selection(locations.first())))
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -106,22 +111,19 @@ internal class SimulatorViewModel(
     /** The only coroutine that moves the robot: the autopilot or the manual control. Commands replace it. */
     private var drive: Job? = null
 
-    /** The locations that can be selected, the first one is selected at start. */
-    val locations: List<Location> = getLocationsUseCase.execute()
-
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays or walls.
     private val surroundings = combine(
-        settings.map { it.location }.distinctUntilChanged(),
+        settings.map { it.selection }.distinctUntilChanged(),
         getCurrentPositionUseCase.execute(),
-    ) { location, position -> location to position }
-        .runningFold(null as Surroundings?) { previous, (location, position) ->
+    ) { selection, position -> selection to position }
+        .runningFold(null as Surroundings?) { previous, (selection, position) ->
             // Walls are looked up by chunks, so the same ones are found from anywhere in a chunk.
             val moved = previous == null ||
-                previous.location != location ||
+                previous.selection != selection ||
                 previous.position?.currentCoordinates?.getChunk() != position?.currentCoordinates?.getChunk()
             val walls = if (moved) getObstaclesAroundUseCase.execute(MINI_MAP_RANGE) else previous!!.walls
-            Surroundings(location, position, walls)
+            Surroundings(selection, position, walls)
         }
         .filterNotNull()
 
@@ -152,6 +154,7 @@ internal class SimulatorViewModel(
             trajectory = ways.trajectory,
             // A stopped autopilot can still be searching for a path, and forgets the old one only after that.
             plannedPath = if (ui.movement == Movement.MOVING) ways.plannedPath else emptyList(),
+            location = surroundings.selection.location,
             walls = surroundings.walls,
             worldRays = scan.worldRays,
             sensorRays = scan.sensor.rays,
@@ -213,7 +216,7 @@ internal class SimulatorViewModel(
         scope.launch {
             stopDriving()
             setSampleLocationUseCase.execute(location)
-            settings.update { it.copy(location = it.location + 1) }
+            settings.update { it.copy(selection = Selection(location)) }
         }
     }
 
