@@ -15,7 +15,6 @@ import di.dataModule
 import di.domainModule
 import di.presenterModule
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -24,16 +23,9 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.java.KoinJavaComponent.get
 
-private const val WIDTH = 1366
-private const val HEIGHT = 700
-
-// Here the height limits the canvases, not the width
-private const val WIDE_WIDTH = 1920
-private const val LOW_HEIGHT = 600
-
-// What the axes add to the plot of the lidar canvas
-private const val AXES_WIDTH = 88
-private const val AXES_HEIGHT = 56
+/** A laptop, the smallest window, what is inside its frame on 1366x768 at 150%, and a wide and low window. */
+private val SIZES = listOf(1366 to 700, 1024 to 640, 895 to 425, 1920 to 600)
+private val PARTS = listOf("rail", "panel", "header", "map", "sensor", "footer")
 
 @OptIn(InternalComposeUiApi::class)
 class MainWindowLayoutTest {
@@ -58,42 +50,36 @@ class MainWindowLayoutTest {
     }
 
     @Test
-    fun `panels do not overlap on a laptop screen`() = showWindow(WIDTH, HEIGHT) { nodes ->
-        val (lidar, map, parameters) = listOf("lidar", "map", "parameters").map { nodes.boundsOfTag(it) }
-
-        // A canvas squeezed by its column would draw its plot over the neighbour
-        assertEquals(1.5f, (lidar.width - AXES_WIDTH) / (lidar.height - AXES_HEIGHT), 0.01f)
-        assertFalse("lidar $lidar, map $map", lidar.overlaps(map))
-        assertFalse("map $map, parameters $parameters", map.overlaps(parameters))
-        listOf(lidar, map, parameters).forEach {
-            assertTrue("$it is cut off", it.left >= 0 && it.right <= WIDTH && it.bottom <= HEIGHT)
+    fun `parts of the window do not overlap and are not cut off`() = SIZES.forEach { (width, height) ->
+        showWindow(width, height) { nodes ->
+            val parts = PARTS.map { it to nodes.boundsOfTag(it) }
+            parts.forEachIndexed { index, (name, bounds) ->
+                val isInside = bounds.left >= 0 && bounds.top >= 0 && bounds.right <= width && bounds.bottom <= height
+                assertTrue("$width x $height: $name $bounds is cut off", isInside)
+                assertTrue("$width x $height: $name $bounds is too small", bounds.width >= 72 && bounds.height >= 60)
+                parts.drop(index + 1).forEach { (other, otherBounds) ->
+                    val isOverlap = bounds.overlaps(otherBounds)
+                    assertFalse("$width x $height: $name $bounds, $other $otherBounds", isOverlap)
+                }
+            }
+            listOf("map", "sensor").forEach {
+                assertTrue("$width x $height: $it", nodes.boundsOfTag(it).minDimension >= 250)
+            }
         }
     }
 
     @Test
-    fun `controls under the canvases are visible in a wide and low window`() =
-        showWindow(WIDE_WIDTH, LOW_HEIGHT) { nodes ->
-            // The last control under each canvas
-            listOf("Set goal by coordinate", "Set fourth sample location").forEach { label ->
-                val bottom = nodes.boundsOfButton(label).bottom
-                assertTrue("'$label' ends at $bottom", bottom <= LOW_HEIGHT)
-            }
+    fun `all controls are visible without scrolling in the smallest window`() = showWindow(1024, 640) { nodes ->
+        val buttons = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }
+        assertTrue("${buttons.size}", buttons.size >= 16)
+        buttons.map { it.fullBounds() }.forEach {
+            assertTrue("$it", it.left >= 0 && it.top >= 0 && it.right <= 1024 && it.bottom <= 640)
         }
+    }
 
     private fun List<SemanticsNode>.boundsOfTag(tag: String) =
-        boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
-
-    // The button itself, its text is smaller
-    private fun List<SemanticsNode>.boundsOfButton(label: String) = boundsOf { node ->
-        node.config.getOrNull(SemanticsProperties.Role) == Role.Button && node.children.any { it.hasText(label) }
-    }
-
-    private fun SemanticsNode.hasText(text: String) =
-        config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
+        single { it.config.getOrNull(SemanticsProperties.TestTag) == tag }.fullBounds()
 
     // The whole size of the node, also the part a parent would cut off
-    private fun List<SemanticsNode>.boundsOf(isWanted: (SemanticsNode) -> Boolean): Rect {
-        val node = single(isWanted)
-        return node.size.toSize().toRect().translate(node.positionInRoot)
-    }
+    private fun SemanticsNode.fullBounds(): Rect = size.toSize().toRect().translate(positionInRoot)
 }

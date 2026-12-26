@@ -3,7 +3,6 @@ package util.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -17,9 +16,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import ui.theme.LidarTheme
 import viewModel.Message
 
-private const val SHORT = "Incorrect goal coordinate"
+private const val SHORT = "Enter whole numbers for X and Y"
 private val LONG = "Unexpected error: something went wrong. ".repeat(5).trim()
 
 internal class ToastTest {
@@ -32,11 +32,13 @@ internal class ToastTest {
 
     private fun assertWholeTextIsVisible(text: String) {
         rule.setContent {
-            MaterialTheme {
+            LidarTheme {
                 Column(Modifier.width(400.dp)) {
                     Toast(Message(1, text))
                     // The same text in the same width with nothing limiting its height
-                    Box(Modifier.width((400 - 2 * 32).dp)) { Text(text, Modifier.testTag("reference")) }
+                    Box(Modifier.width((400 - 2 * 32).dp)) {
+                        Text(text, Modifier.testTag("reference"), style = LidarTheme.medium)
+                    }
                 }
             }
         }

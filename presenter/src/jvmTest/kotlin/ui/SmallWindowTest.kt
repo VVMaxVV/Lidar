@@ -4,66 +4,82 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import di.dataModule
-import di.domainModule
-import di.presenterModule
-import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.java.KoinJavaComponent.get
 
 internal class SmallWindowTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private val app = TestApp(rule)
+
+    /** The rail buttons and the last thing in their panels. */
+    private val panels = mapOf(
+        "Drive" to "The same keys work unless you are typing in a field.",
+        "Lidar" to "Set config",
+        "Map" to "Clear trajectory",
+    )
+
     @Before
     fun setUp() {
-        startKoin { modules(dataModule(), domainModule(), presenterModule()) }
+        rule.setContent {
+            // What is inside the frame of the window on 1366x768 at 150%
+            Box(Modifier.requiredSize(895.dp, 425.dp)) { app.window.start() }
+        }
+        app.waitABit()
     }
 
-    @After
-    fun tearDown() = stopKoin()
-
-    private fun showVerySmallWindow() = rule.setContent {
-        // What is inside the frame of the window on 1366x768 at 150%
-        Box(Modifier.requiredSize(895.dp, 425.dp)) {
-            get<MainWindow>(MainWindow::class.java).start()
-        }
+    private fun open(panel: String) {
+        val button = rule.onNode(hasText(panel) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        if (button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) != true) button.performClick()
     }
 
     @Test
-    fun `the last control of every column can be scrolled to on a very small screen`() {
-        showVerySmallWindow()
+    fun `the end of every panel can be scrolled to on a very small screen`() = panels.forEach { (panel, last) ->
+        open(panel)
 
-        listOf("Set goal by coordinate", "Set fourth sample location", "Set config").forEach {
-            rule.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        }
+        rule.onNodeWithText(last, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun `button labels wrap only between words on a very small screen`() {
-        showVerySmallWindow()
+    fun `no text is cut off and words are not broken on a very small screen`() {
+        app.viewModel.setLocation(app.viewModel.locations.last())
+        app.viewModel.setGoal("-1000", "-1000")
+        app.waitABit()
+        panels.keys.forEach { panel ->
+            open(panel)
 
-        listOf("Hide trajectory", "Clear trajectory").forEach { label ->
-            val results = mutableListOf<TextLayoutResult>()
-            rule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
-                .config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-            val layout = results.single()
-            val lines = (0 until layout.lineCount).map {
-                label.substring(layout.getLineStart(it), layout.getLineEnd(it))
+            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), true)
+                .fetchSemanticsNodes()
+            assertTrue("${texts.size}", texts.size > 15)
+            texts.forEach { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                val layout = results.single()
+                val text = layout.layoutInput.text.text
+                // The size is in whole pixels, the text can be a part of a pixel bigger
+                val width = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+                val height = layout.getLineBottom(layout.lineCount - 1)
+                val isWhole = width <= layout.size.width + 1 && height <= layout.size.height + 1
+                assertTrue("'$text' of $width x $height is cut off to ${layout.size}", isWhole)
+                val lines = (0 until layout.lineCount).map {
+                    text.substring(layout.getLineStart(it), layout.getLineEnd(it))
+                }
+                assertTrue("'$text' is shown as $lines", lines.flatMap { it.trim().split(' ') } == text.split(' '))
             }
-            assertTrue("'$label' is shown as $lines", lines.flatMap { it.trim().split(' ') } == label.split(' '))
         }
     }
 }

@@ -1,28 +1,19 @@
 package ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.Button
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ui.theme.LidarTheme
 import util.consts.DefaultValues
 import viewModel.SimulatorViewModel
-
-private const val COUNTER_WIDTH = 250
-private const val COUNTER_HORIZONTAL_PADDING = 12
-private const val COUNTER_ITEM_VERTICAL_PADDING = 16
-private const val ROOT_HORIZONTAL_PADDING = 32
 
 private const val NUM_SECTORS_COUNTER_MIN_VALUE = 1
 private const val NUM_SECTORS_COUNTER_MAX_VALUE = 32
@@ -40,16 +31,14 @@ private const val MEASURED_LENGTH_COUNTER_MIN_VALUE = 1
 private const val MEASURED_LENGTH_COUNTER_MAX_VALUE = 150
 private const val MEASURED_LENGTH_COUNTER_STEP_VALUE = 1
 
-private const val COUNTER_DESCRIPTION_MAX_LINE = 2
-
-/** @param fieldModifier gives the modifier of the text field with this name */
+/** @param fieldModifier goes to every text field */
 @Composable
-internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: (String) -> Modifier = { Modifier }) {
+internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: Modifier = Modifier) {
     var numberOfSectors by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_SECTORS) }
     var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
     var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
     var measuredRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_MEASURE_RAY_LENGTH) }
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         CounterRow("Number of sectors") { name, modifier ->
             Counter(
                 name = name,
@@ -58,7 +47,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 maxValue = NUM_SECTORS_COUNTER_MAX_VALUE,
                 step = NUM_SECTORS_COUNTER_STEP_VALUE,
                 modifier = modifier,
-                fieldModifier = fieldModifier("sectors"),
+                fieldModifier = fieldModifier,
             ) {
                 numberOfSectors = it
             }
@@ -71,7 +60,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 maxValue = HORIZONTAL_FOV_COUNTER_MAX_VALUE,
                 step = HORIZONTAL_FOV_COUNTER_STEP_VALUE,
                 modifier = modifier,
-                fieldModifier = fieldModifier("fov"),
+                fieldModifier = fieldModifier,
             ) {
                 fovCounter = it
             }
@@ -85,7 +74,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 step = APPARENT_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = modifier,
-                fieldModifier = fieldModifier("visible range"),
+                fieldModifier = fieldModifier,
             ) {
                 visibleRayLength = it
             }
@@ -99,32 +88,31 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 step = MEASURED_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = modifier,
-                fieldModifier = fieldModifier("measured range"),
+                fieldModifier = fieldModifier,
             ) {
                 measuredRayLength = it
             }
         }
-        Button(onClick = {
-            viewModel.setupConfiguration(
-                numberOfSectors.toInt(),
-                fovCounter.toDouble(),
-                measuredRayLength.toDouble(),
-                visibleRayLength.toDouble(),
-            )
-        }) {
-            Text(text = "Set config", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        }
+        TextButton(
+            "Set config",
+            onClick = {
+                viewModel.setupConfiguration(
+                    numberOfSectors.toInt(),
+                    fovCounter.toDouble(),
+                    measuredRayLength.toDouble(),
+                    visibleRayLength.toDouble(),
+                )
+            },
+            Modifier.fillMaxWidth(),
+        )
     }
 }
 
-/** The label of a value and its counter, which gets the same name. */
+/** The label of a value and under it its counter, which gets the same name. */
 @Composable
 private fun CounterRow(label: String, counter: @Composable (name: String, modifier: Modifier) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = COUNTER_ITEM_VERTICAL_PADDING.dp),
-    ) {
-        Text(label, Modifier.weight(1f), maxLines = COUNTER_DESCRIPTION_MAX_LINE)
-        counter(label, Modifier.width(COUNTER_WIDTH.dp).padding(horizontal = COUNTER_HORIZONTAL_PADDING.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = LidarTheme.medium)
+        counter(label, Modifier.fillMaxWidth())
     }
 }

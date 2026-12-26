@@ -55,7 +55,13 @@ private data class UiSettings(
 /** A view together with the displayed rays built for it. */
 private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
 
-private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
+private data class Scan(
+    val view: LidarConfiguration?,
+    val worldRays: List<Ray>,
+    val seenArea: List<Point>,
+    val sensorRays: List<Ray>,
+    val detections: List<Line>,
+)
 
 /** The way of the robot behind it and in front of it. */
 private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point>)
@@ -106,9 +112,15 @@ internal class SimulatorViewModel(
         .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
 
     private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
-        val detections = sensor.view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty()
-        val worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) }
-        Scan(sensor, worldRays, detections)
+        val view = sensor.view
+        val seenArea = view?.let { distanceToCollisionMapper.toSeenArea(result.measurements, it) }.orEmpty()
+        Scan(
+            view = view,
+            worldRays = result.measurements.map { it.ray.copy(end = it.hit ?: it.ray.end) },
+            seenArea = seenArea,
+            sensorRays = distanceToCollisionMapper.cutAtSeenArea(sensor.rays, seenArea),
+            detections = view?.let { distanceToCollisionMapper.toLinesOnView(result.distances, it) }.orEmpty(),
+        )
     }
 
     private val ways = combine(getTrajectoryUseCase.execute(), getPlannedPathUseCase.execute(), ::Ways)
@@ -129,9 +141,10 @@ internal class SimulatorViewModel(
             plannedPath = if (ui.movement == Movement.MOVING) ways.plannedPath else emptyList(),
             location = ui.location,
             worldRays = scan.worldRays,
-            sensorRays = scan.sensor.rays,
+            seenArea = scan.seenArea,
+            sensorRays = scan.sensorRays,
             detections = scan.detections,
-            view = scan.sensor.view,
+            view = scan.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
             movement = ui.movement,
         )
@@ -192,14 +205,16 @@ internal class SimulatorViewModel(
         }
     }
 
-    fun setGoal(x: String, y: String) {
+    /** Returns false if the coordinates are not whole numbers, then the goal stays as it was. */
+    fun setGoal(x: String, y: String): Boolean {
         val goalX = x.toIntOrNull()
         val goalY = y.toIntOrNull()
         if (goalX == null || goalY == null) {
-            showMessage("Incorrect goal coordinate")
-        } else {
-            scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
+            showMessage("Enter whole numbers for X and Y")
+            return false
         }
+        scope.launch { setGoalPointUseCase.execute(Point(goalX, goalY)) }
+        return true
     }
 
     fun toggleMoveToGoal() {
@@ -215,9 +230,9 @@ internal class SimulatorViewModel(
         drive = scope.launch {
             try {
                 moveToGoalUseCase.execute()
-                showMessage("Destination reached")
+                showMessage("Goal reached")
             } catch (_: PathNotExistException) {
-                showMessage("Path to goal not exist")
+                showMessage("No path to this goal")
             } catch (_: GoalPointNotDefinedException) {
                 showMessage("Goal point not defined")
             } catch (_: GoalTooFarException) {
