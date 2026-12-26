@@ -78,7 +78,7 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 2. Write the location in this format. Each line is `key: value`, and `#` starts a comment:
 
    ```
-   name: a room          # shown on the button, once
+   name: a room          # shown on the card, once
    start: 0 0 90         # x, y and optionally the heading in degrees counterclockwise from the Y axis, once
    wall: -10 20 10 20    # x and y of both ends, at least once
    ```
@@ -90,7 +90,7 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
    The walls can be anywhere: the map always shows all of them, in the biggest scale that fits.
    The steps of the grid and of its numbers change with the scale.
 
-3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the buttons.
+3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the cards.
    The first location is selected at start.
 
 A wrong file stops the app at start with an error that shows the file and the line.
