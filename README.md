@@ -21,13 +21,24 @@ Run these commands from the root of the repository:
 
 ## Controls
 
+The buttons on the left open and close three panels:
+
+- Drive: the goal and the manual control.
+  - Set goal: set the goal from the X and Y fields. Enter in a field does the same.
+  - The six buttons move and turn the robot while they are held. A short click moves it a little.
+- Lidar: the field of view, the number of sectors and the ranges of the lidar. Set config applies them.
+- Map: Set `<name>` location loads one of the sample locations.
+  Show trajectory, Hide trajectory and Clear trajectory control the way behind the robot (a blue line).
+
+The rest of the window:
+
+- Click a point on the map to set the goal there. The goal is rounded to whole units.
 - `W`, `A`, `S`, `D`: move the robot forward, left, backward and right.
-- Left and right arrows: turn the robot.
-- Start move: the autopilot drives the robot to the goal. Press it again to stop.
-  While it drives, the map shows the planned path as a yellow line, even if the trajectory (blue) is hidden.
-- Set goal by coordinate: set the goal from the x and y fields.
-- Show trajectory, Hide trajectory, Clear trajectory: control the trajectory shown on the map.
-- Set `<name>` location: load one of the sample locations.
+- Left and right arrows: turn the robot. The keys do not work while you are typing in a text field.
+- Go to goal: the autopilot drives the robot to the goal. Press Stop to stop it.
+  While it drives, the map shows the planned path as a dashed orange line, even if the trajectory is hidden,
+  and the bottom line shows how long the rest of the path is.
+- Both, Map, Sensor: choose what to see. Hide menu gives all the room to it.
 
 ## Modules
 
@@ -68,8 +79,8 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
    The start must be at least 0.4 away from every wall, which is the radius of the robot.
    Make passages at least 2 units wide: the autopilot plans on a grid of 1x1 cells and may not find a narrower one.
-   Build the walls around (0, 0): it is the middle of the map, which shows at least 50 units to each side,
-   and more if the walls go further.
+   The walls can be anywhere: the map always shows all of them, in the biggest scale that fits.
+   The steps of the grid and of its numbers change with the scale.
 
 3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the buttons.
    The first location is selected at start.
