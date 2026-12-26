@@ -16,8 +16,6 @@ internal data class SimulatorState(
     val plannedPath: List<Point> = emptyList(),
     /** The whole location, the map shows all of it. */
     val location: Location? = null,
-    /** Walls around the robot, world coordinates. */
-    val walls: List<Line> = emptyList(),
     /** Measuring rays up to the wall they hit, world coordinates. */
     val worldRays: List<Ray> = emptyList(),
     /** Displayed rays, sensor coordinates. */

@@ -15,7 +15,6 @@ import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
-import useCase.GetObstaclesAroundUseCase
 import useCase.GetPathUseCase
 import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
@@ -35,7 +34,6 @@ import useCase.impl.GetCurrentPositionUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
 import useCase.impl.GetLocationsUseCaseImpl
-import useCase.impl.GetObstaclesAroundUseCaseImpl
 import useCase.impl.GetPathUseCaseImpl
 import useCase.impl.GetPlannedPathUseCaseImpl
 import useCase.impl.GetScanResultUseCaseImpl
@@ -65,7 +63,6 @@ internal fun useCaseModule() = module {
     singleOf(::SetupLidarConfigurationUseCaseImpl) bind SetupLidarConfigurationUseCase::class
     singleOf(::SetCurrentPositionUseCaseImpl) bind SetCurrentPositionUseCase::class
     singleOf(::GetPathUseCaseImpl) bind GetPathUseCase::class
-    singleOf(::GetObstaclesAroundUseCaseImpl) bind GetObstaclesAroundUseCase::class
     singleOf(::GetCurrentPositionUseCaseImpl) bind GetCurrentPositionUseCase::class
     singleOf(::SetGoalPointUseCaseImpl) bind SetGoalPointUseCase::class
     singleOf(::GetGoalPointUseCaseImpl) bind GetGoalPointUseCase::class

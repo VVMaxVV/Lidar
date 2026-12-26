@@ -39,7 +39,6 @@ import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** The commands of the view model, in virtual time. */
@@ -88,7 +87,7 @@ internal class SimulatorViewModelTest {
         assertEquals(16, state.worldRays.size)
         assertEquals(17, state.sensorRays.size)
         assertEquals(viewModel.locations.first().start, state.position)
-        assertEquals(viewModel.locations.first().walls.toSet(), state.walls.toSet())
+        assertEquals(viewModel.locations.first().walls, state.location?.walls)
     }
 
     @Test
@@ -268,7 +267,7 @@ internal class SimulatorViewModelTest {
             state.position == other.start &&
                 state.goal == null &&
                 state.trajectory.isEmpty() &&
-                state.walls == other.walls &&
+                state.location?.walls == other.walls &&
                 state.worldRays.all { it.start == other.start.currentCoordinates }
         }
         assertEquals(16, state.detections.size)
@@ -282,8 +281,7 @@ internal class SimulatorViewModelTest {
 
         viewModel.setLocation(large)
 
-        val state = awaitState { it.location == large }
-        assertTrue(large.walls.any { it !in state.walls })
+        awaitState { it.location == large }
     }
 
     @Test
@@ -299,7 +297,7 @@ internal class SimulatorViewModelTest {
         }
 
         assertEquals(listOf(location), viewModel.locations)
-        awaitState(viewModel) { it.position == start && it.walls == location.walls }
+        awaitState(viewModel) { it.position == start && it.location?.walls == location.walls }
     }
 
     @Test
@@ -383,24 +381,8 @@ internal class SimulatorViewModelTest {
 
             viewModel.setLocation(location)
 
-            val detections = awaitState { it.walls == location.walls && it.detections.isNotEmpty() }.detections
+            val detections = awaitState { it.location == location && it.detections.isNotEmpty() }.detections
             assertTrue("$detections", detections.all { it.startPoint.x * x > 0 && it.endPoint.x * x > 0 })
         }
-    }
-
-    @Test
-    fun `GIVEN robot driven into another chunk THEN the walls around it are read again`() {
-        // Walls up to y = 55 are around the start, this one only after the robot has passed y = 5
-        val far = Line(Point(-10, 60), Point(10, 60))
-        val location = viewModel.locations.first().copy(walls = listOf(Line(Point(-10, -10), Point(10, -10)), far))
-        viewModel.setLocation(location)
-        awaitState { it.walls == listOf(location.walls.first()) }
-
-        viewModel.press(Movements.MoveForward)
-        scheduler.advanceTimeBy(1.seconds)
-
-        awaitState { far in it.walls }
-        viewModel.releaseAll()
-        scheduler.advanceUntilIdle()
     }
 }

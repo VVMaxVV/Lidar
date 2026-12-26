@@ -16,9 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
@@ -28,7 +26,6 @@ import model.LidarConfiguration
 import model.Line
 import model.Location
 import model.Point
-import model.Position
 import model.Ray
 import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
@@ -36,7 +33,6 @@ import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
-import useCase.GetObstaclesAroundUseCase
 import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
@@ -48,26 +44,18 @@ import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
 import util.consts.DefaultValues
 
-private const val MINI_MAP_RANGE = 50.0
-
-/** A new one for every location switch, so that walls are read again even at the same position. */
-private class Selection(val location: Location)
-
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val movement: Movement = Movement.STOPPED,
-    val selection: Selection,
+    val location: Location,
 )
 
 /** A view together with the displayed rays built for it. */
 private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
 
 private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detections: List<Line>)
-
-/** A position together with the walls around it. */
-private data class Surroundings(val selection: Selection, val position: Position?, val walls: List<Line>)
 
 /** The way of the robot behind it and in front of it. */
 private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point>)
@@ -81,7 +69,6 @@ internal class SimulatorViewModel(
     private val moveToGoalUseCase: MoveToGoalUseCase,
     private val clearTrajectoryUseCase: ClearTrajectoryUseCase,
     private val getUiRaysUseCase: GetUiRaysUseCase,
-    private val getObstaclesAroundUseCase: GetObstaclesAroundUseCase,
     private val distanceToCollisionMapper: DistanceToCollisionMapper,
     private val controls: Controls,
     dispatcher: CoroutineDispatcher,
@@ -95,7 +82,7 @@ internal class SimulatorViewModel(
     /** The locations that can be selected, the first one is selected at start. */
     val locations: List<Location> = getLocationsUseCase.execute()
 
-    private val settings = MutableStateFlow(UiSettings(selection = Selection(locations.first())))
+    private val settings = MutableStateFlow(UiSettings(location = locations.first()))
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -112,21 +99,7 @@ internal class SimulatorViewModel(
     private var drive: Job? = null
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
-    // together travel together, so the state never mixes new settings with old rays or walls.
-    private val surroundings = combine(
-        settings.map { it.selection }.distinctUntilChanged(),
-        getCurrentPositionUseCase.execute(),
-    ) { selection, position -> selection to position }
-        .runningFold(null as Surroundings?) { previous, (selection, position) ->
-            // Walls are looked up by chunks, so the same ones are found from anywhere in a chunk.
-            val moved = previous == null ||
-                previous.selection != selection ||
-                previous.position?.currentCoordinates?.getChunk() != position?.currentCoordinates?.getChunk()
-            val walls = if (moved) getObstaclesAroundUseCase.execute(MINI_MAP_RANGE) else previous!!.walls
-            Surroundings(selection, position, walls)
-        }
-        .filterNotNull()
-
+    // together travel together, so the state never mixes new settings with old rays.
     private val sensor = settings
         .map { it.view }
         .distinctUntilChanged()
@@ -143,19 +116,18 @@ internal class SimulatorViewModel(
     /** After an error in its calculation it never changes again, only a message tells about it. */
     val state: StateFlow<SimulatorState> = combine(
         settings,
-        surroundings,
+        getCurrentPositionUseCase.execute(),
         getGoalPointUseCase.execute(),
         ways,
         scan,
-    ) { ui, surroundings, goal, ways, scan ->
+    ) { ui, position, goal, ways, scan ->
         SimulatorState(
-            position = surroundings.position,
+            position = position,
             goal = goal,
             trajectory = ways.trajectory,
             // A stopped autopilot can still be searching for a path, and forgets the old one only after that.
             plannedPath = if (ui.movement == Movement.MOVING) ways.plannedPath else emptyList(),
-            location = surroundings.selection.location,
-            walls = surroundings.walls,
+            location = ui.location,
             worldRays = scan.worldRays,
             sensorRays = scan.sensor.rays,
             detections = scan.detections,
@@ -216,7 +188,7 @@ internal class SimulatorViewModel(
         scope.launch {
             stopDriving()
             setSampleLocationUseCase.execute(location)
-            settings.update { it.copy(selection = Selection(location)) }
+            settings.update { it.copy(location = location) }
         }
     }
 
