@@ -2,6 +2,7 @@ package repository
 
 import exception.GoalTooFarException
 import factory.PathFactories
+import factory.PathPlanner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,15 @@ import kotlin.math.roundToInt
  */
 private const val DETECTION_SPACING = 0.04
 
+/**
+ * A planner with what it already knows about the map.
+ *
+ * @property seen how many of the obstacles the planner has got
+ */
+private class PlanningSession(val algorithm: PathAlgorithm, val goal: Cell, val planner: PathPlanner) {
+    var seen = 0
+}
+
 internal class PathRepositoryImpl(
     private val pathFactories: PathFactories,
     private val searchDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -38,6 +48,12 @@ internal class PathRepositoryImpl(
     /** Only of the last search: until somebody needs the cells, they hold the memory of the search. */
     private val explored = MutableStateFlow<ExploredCells?>(null)
 
+    /** Of the last search, or null while a search uses it. */
+    private var session: PlanningSession? = null
+
+    /** Another number after everything that makes the running searches out of date. */
+    private var generation = 0
+
     override fun getAlgorithms(): Set<PathAlgorithm> = pathFactories.algorithms
 
     override fun getAlgorithm(): PathAlgorithm = algorithm
@@ -47,12 +63,12 @@ internal class PathRepositoryImpl(
         if (algorithm == this.algorithm) return
         this.algorithm = algorithm
         algorithmRevision++
+        dropSession()
     }
 
     override fun getAlgorithmRevision(): Int = algorithmRevision
 
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
-        val revision = algorithmRevision
         val plannerFactory = pathFactories[algorithm]
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
         val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
@@ -71,15 +87,24 @@ internal class PathRepositoryImpl(
             throw GoalTooFarException()
         }
         val area = Area(left.toInt(), bottom.toInt(), width.toInt(), height.toInt())
-        // A copy, because new obstacles can arrive while the search runs.
-        val occupied = obstacles.keys.toList()
+        // A cancelled search can still run when the next one starts, so a search has its planner for itself.
+        val taken = session?.takeIf { it.algorithm == algorithm && it.goal == to }
+            ?: PlanningSession(algorithm, to, plannerFactory.create(to))
+        session = null
+        val started = generation
+        // The map only grows, and keeps the order in which the cells were added.
+        val appeared = obstacles.keys.drop(taken.seen)
+        taken.seen = obstacles.size
 
-        // A cancelled search ends here, so it does not replace the cells of the next one.
+        // A cancelled search ends here, so it does not replace the cells and the planner of the next one.
         val search = withContext(searchDispatcher) {
-            plannerFactory.create(to).plan(from, start.currentTiltAngle, area, occupied)
+            taken.planner.plan(from, start.currentTiltAngle, area, appeared)
         }
-        // Another algorithm can be selected while the search runs.
-        if (revision == algorithmRevision) explored.value = search.explored
+        // The search can be forgotten, the map cleared or another algorithm selected in the meantime.
+        if (generation == started) {
+            explored.value = search.explored
+            session = taken
+        }
         val path = search.path
         return if (path.isEmpty() || path.last() == goal) path else path + goal
     }
@@ -88,6 +113,12 @@ internal class PathRepositoryImpl(
 
     override fun forgetSearch() {
         explored.value = null
+        dropSession()
+    }
+
+    private fun dropSession() {
+        session = null
+        generation++
     }
 
     override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) =
