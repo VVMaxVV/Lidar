@@ -475,12 +475,12 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
-    fun `GIVEN the trajectory is toggled THEN it is hidden and shown again`() {
+    fun `GIVEN the trajectory is switched THEN it is hidden and shown again`() {
         assertTrue(awaitState { it.position != null }.isTrajectoryVisible)
 
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(false)
         awaitState { !it.isTrajectoryVisible }
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(true)
 
         awaitState { it.isTrajectoryVisible }
     }
@@ -489,7 +489,7 @@ internal class SimulatorViewModelTest {
     fun `GIVEN the autopilot drives THEN its path is shown even without the trajectory until it stops`() {
         val goal = Point(0, 15)
         viewModel.setGoal("0", "15")
-        viewModel.toggleTrajectory()
+        viewModel.showTrajectory(false)
         awaitState { it.goal == goal && it.plannedPath.isEmpty() }
 
         val stops = listOf(

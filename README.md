@@ -32,8 +32,9 @@ The buttons on the left open and close four panels:
   - Planned path, Explored cells: show or hide them on the map.
 - Lidar: the number of sectors, the field of view and the ranges of the lidar. Type a whole number or move the slider,
   the change is applied at once. Reset to defaults brings the first values back.
-- Map: Set `<name>` location loads one of the sample locations.
-  Show trajectory, Hide trajectory and Clear trajectory control the way behind the robot (a blue line).
+- Map: the small pictures are the sample locations. Click one to load it, the chosen one is marked.
+  - Trajectory: show or hide the way behind the robot (a blue line) on the map.
+  - Clear trajectory: forget this way.
 
 The rest of the window:
 

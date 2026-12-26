@@ -110,7 +110,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                     Panel.DRIVE -> DrivePanel(goal, viewModel, keys)
                     Panel.PATH -> PathPanel(state, exploredCells, viewModel)
                     Panel.LIDAR -> LidarPanel(viewModel, keys, takeFocus)
-                    Panel.MAP -> MapPanel(state.isTrajectoryVisible, viewModel)
+                    Panel.MAP -> MapPanel(state.location, state.isTrajectoryVisible, viewModel)
                 }
             }
         }
