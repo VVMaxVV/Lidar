@@ -20,6 +20,9 @@ internal class GoalInput(private val viewModel: SimulatorViewModel) {
     var isWrong by mutableStateOf(false)
         private set
 
+    /** The goal on the map now. */
+    private var shown: Point? = null
+
     fun typeX(text: String) {
         x = text.onlyNumber()
         isWrong = false
@@ -39,6 +42,16 @@ internal class GoalInput(private val viewModel: SimulatorViewModel) {
         x = point.x.roundToInt().toString()
         y = point.y.roundToInt().toString()
         apply()
+    }
+
+    /** Follows the [goal] of the robot. A cleared one leaves the fields, but numbers typed since then stay. */
+    fun follow(goal: Point?) {
+        val cleared = shown.takeIf { goal == null }
+        shown = goal
+        if (cleared == null || cleared.x != x.toDoubleOrNull() || cleared.y != y.toDoubleOrNull()) return
+        x = ""
+        y = ""
+        isWrong = false
     }
 
     private fun String.onlyNumber() = filter { it.isDigit() || it == '-' }

@@ -91,6 +91,39 @@ internal class MainWindowTest {
     }
 
     @Test
+    fun `GIVEN another location THEN the fields are empty like the goal, but typed numbers stay`() {
+        rule.onNodeWithTag("map").performMouseInput { click(center) }
+        app.waitABit()
+        goalY.assertTextEquals("5")
+        // The panel is closed when the goal is cleared
+        railButton("Map").performClick()
+        rule.onNodeWithText("Set second sample location").performClick()
+        app.waitABit()
+        railButton("Drive").performClick()
+        listOf(goalX, goalY).forEach { it.assertTextEquals("") }
+
+        rule.onNodeWithTag("map").performMouseInput { click(center) }
+        app.waitABit()
+        goalX.performTextReplacement("12")
+        app.viewModel.setLocation(app.viewModel.locations.first())
+        app.waitABit()
+
+        assertEquals(null, app.state.goal)
+        goalX.assertTextEquals("12")
+    }
+
+    @Test
+    fun `GIVEN a click on the sensor THEN it takes the focus from a text field`() {
+        goalX.performClick()
+
+        rule.onNodeWithTag("sensor").performClick()
+
+        rule.onRoot().performKeyInput { keyDown(Key.W) }
+        assertTrue(app.waitABit() > 2)
+        rule.onRoot().performKeyInput { keyUp(Key.W) }
+    }
+
+    @Test
     fun `GIVEN wrong coordinates THEN both fields show it until one is changed`() {
         val isWrong = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
         rule.onNodeWithText("Set goal").performClick()

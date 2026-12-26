@@ -35,6 +35,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         val message by viewModel.message.collectAsState()
         val layout = remember { WindowLayout() }
         val goal = remember { GoalInput(viewModel) }
+        LaunchedEffect(state.goal) { goal.follow(state.goal) }
         val focus = remember { FocusRequester() }
         val takeFocus: () -> Unit = remember { { focus.requestFocus() } }
         val keys = remember { DrivingKeys(viewModel) }
