@@ -19,6 +19,7 @@ import model.Point
 import model.Position
 import ui.theme.LidarTheme
 import viewModel.Movement
+import viewModel.PathAlgorithm
 import kotlin.math.roundToInt
 
 private const val NOTHING = "—"
@@ -29,6 +30,7 @@ internal fun Footer(
     position: Position?,
     goal: Point?,
     plannedPath: List<Point>,
+    algorithm: PathAlgorithm,
     movement: Movement,
     onToggleMove: () -> Unit,
 ) {
@@ -52,7 +54,7 @@ internal fun Footer(
             Value("Y", position?.currentCoordinates?.y?.roundToInt()?.toString() ?: NOTHING, 24.dp)
             Value("Angle", position?.let(::angleText) ?: NOTHING, 36.dp)
             Value("Goal", goal?.let { "${it.x.roundToInt()}, ${it.y.roundToInt()}" } ?: "Not set", color = colors.goal)
-            Value("Path", pathText(position, plannedPath))
+            Value("Path", pathText(algorithm, position, plannedPath))
         }
         MoveButton(movement, onToggleMove)
     }
@@ -62,10 +64,14 @@ internal fun Footer(
 private fun angleText(position: Position) = "${(360 - position.currentTiltAngle.degrees.roundToInt()) % 360}°"
 
 /** What is left of the way to the goal. It is known only while the autopilot drives. */
-internal fun pathText(position: Position?, plannedPath: List<Point>): String {
-    if (position == null || plannedPath.isEmpty()) return NOTHING
+internal fun pathText(algorithm: PathAlgorithm, position: Position?, plannedPath: List<Point>): String =
+    pathLength(position, plannedPath)?.let { "${algorithm.title}, $it m" } ?: NOTHING
+
+/** Whole metres from the robot to the end of the path, or null if there is no path. */
+internal fun pathLength(position: Position?, plannedPath: List<Point>): Int? {
+    if (position == null || plannedPath.isEmpty()) return null
     val way = listOf(position.currentCoordinates) + plannedPath
-    return "A*, ${way.zipWithNext(Point::getDistance).sum().roundToInt()} m"
+    return way.zipWithNext(Point::getDistance).sum().roundToInt()
 }
 
 /** @param minWidth keeps the next values in place when this one gets one more digit */

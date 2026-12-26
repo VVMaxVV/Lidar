@@ -23,6 +23,7 @@ internal class LidarColorsTest {
                     "hint" to (muted to surface),
                     "rail or view button" to (muted to background),
                     "open panel" to (accent to soft),
+                    "hint of the chosen algorithm" to (muted to soft),
                     "Go to goal" to (onAccent to accent),
                     "goal" to (goal to surface),
                     "toast" to (surface to ink),

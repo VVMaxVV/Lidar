@@ -14,8 +14,10 @@ import kotlin.random.Random
 internal class PathFactoryTest {
     private val grid = Array(10) { BooleanArray(10) { true } }
 
-    private fun find(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) =
-        PathFactory().get(Point(1.0, 5.0), goal, GridSpace(grid), TiltAngle.ofDegrees(heading))
+    private fun search(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) =
+        PathFactory().search(Point(1.0, 5.0), goal, GridSpace(grid), TiltAngle.ofDegrees(heading))
+
+    private fun find(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) = search(goal, heading).path
 
     /** Quarter turns on the way, the one at the start included. */
     private fun turns(path: List<Point>, heading: Double = 0.0): Int {
@@ -85,6 +87,24 @@ internal class PathFactoryTest {
     }
 
     @Test
+    fun `GIVEN the goal straight ahead THEN only the cells of the path are explored`() {
+        val search = search(heading = 270.0)
+
+        // The cells beside the path are queued, but nobody has looked at them
+        assertEquals(search.path.toSet(), search.explored.centres.toSet())
+    }
+
+    @Test
+    fun `GIVEN solid wall THEN everything in front of it is explored`() {
+        (0..9).forEach { grid[4][it] = false }
+
+        val explored = search().explored.centres
+
+        assertEquals((0..3).flatMap { x -> (0..9).map { Point(x, it) } }.toSet(), explored.toSet())
+        assertEquals(40, explored.size)
+    }
+
+    @Test
     fun `GIVEN goal that is occupied or outside the grid THEN there is no path`() {
         grid[8][5] = false
 
@@ -99,7 +119,7 @@ internal class PathFactoryTest {
             val space = Array(20) { BooleanArray(topOfSecondWall + 9) { true } }
             (-6..3).forEach { space[4][it + 7] = false }
             (0..topOfSecondWall).forEach { space[8][it + 7] = false }
-            return PathFactory().get(Point(0, 7), Point(12, 9), GridSpace(space), TiltAngle.ofDegrees(0.0))
+            return PathFactory().search(Point(0, 7), Point(12, 9), GridSpace(space), TiltAngle.ofDegrees(0.0)).path
         }
 
         // The 24 steps with only 4 turns, if the second wall is too long to go over it
@@ -131,11 +151,15 @@ internal class PathFactoryTest {
             val heading = random.nextInt(4)
             val isGoalFree = grid[goal.x.toInt()][goal.y.toInt()]
 
-            val path = find(goal, heading * 90.0)
+            val search = search(goal, heading * 90.0)
+            val path = search.path
 
             val cost = if (path.isEmpty()) null else path.size - 1 + turns(path, heading * 90.0) * TURN_COST
             assertEquals(if (isGoalFree) cheapest(Point(1, 5), goal, heading) else null, cost)
             assertSteps(path)
+            val explored = search.explored.centres
+            assertTrue(explored.containsAll(path))
+            assertTrue(explored.all { grid[it.x.toInt()][it.y.toInt()] })
         }
     }
 }

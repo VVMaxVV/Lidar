@@ -1,6 +1,8 @@
 package di
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import model.ExploredCells
 import model.LidarConfiguration
 import model.Point
 import model.Position
@@ -29,6 +31,8 @@ internal class DataModuleTest {
         val obstacles = mutableListOf<Point>()
         override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) =
             listOf(start.currentCoordinates, goal)
+        override fun getExploredCells() = MutableStateFlow<ExploredCells?>(null)
+        override fun forgetSearch() = Unit
         override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) = start
         override fun isWayClear(from: Point, to: Point) = true
         override fun getClearance(from: Point, to: Point) = Double.POSITIVE_INFINITY

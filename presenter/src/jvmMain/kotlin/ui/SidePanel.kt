@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ui.theme.LidarIcons
 import ui.theme.LidarTheme
@@ -81,10 +82,10 @@ private fun HidePanelButton(onClick: () -> Unit) {
     }
 }
 
-/** A titled group of controls inside a panel. */
+/** A titled group of controls inside a panel, with a [gap] between them. */
 @Composable
-internal fun PanelSection(title: String, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun PanelSection(title: String, gap: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         Text(title, Modifier.semantics { heading() }, style = LidarTheme.strong)
         content()
     }

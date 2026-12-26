@@ -52,13 +52,18 @@ internal class MoveToGoalUseCaseImpl(
     override suspend fun execute() {
         val drive = Any()
         latestDrive = drive
-        plannedPathRepository.clearPath()
+        clearPlan()
         try {
             driveToGoal()
         } finally {
             // A cancelled drive ends only after its path search, and the next one can already show its own path.
-            if (latestDrive === drive) plannedPathRepository.clearPath()
+            if (latestDrive === drive) clearPlan()
         }
+    }
+
+    private fun clearPlan() {
+        plannedPathRepository.clearPath()
+        pathRepository.forgetSearch()
     }
 
     private suspend fun driveToGoal() {

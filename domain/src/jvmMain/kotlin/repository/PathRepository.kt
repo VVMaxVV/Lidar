@@ -1,5 +1,7 @@
 package repository
 
+import kotlinx.coroutines.flow.StateFlow
+import model.ExploredCells
 import model.Point
 import model.Position
 
@@ -14,6 +16,10 @@ interface PathRepository {
      * @throws exception.GoalTooFarException if the area to search is too large
      */
     suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point>
+
+    /** What the last [getPath] has looked at, null after [forgetSearch]. */
+    fun getExploredCells(): StateFlow<ExploredCells?>
+    fun forgetSearch()
 
     /** The centre of the free cell where a path from [start] begins, or null if none is reachable. */
     fun getStartPoint(start: Point, isReachable: (Point) -> Boolean): Point?

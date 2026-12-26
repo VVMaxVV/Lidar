@@ -8,6 +8,7 @@ import model.Position
 import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,23 @@ internal class PathRepositoryImplTest {
         // 20 steps across and 6 around each way
         assertEquals(33, path.size)
         assertEquals(Point(510.0, 0.0), path.last())
+    }
+
+    @Test
+    fun `GIVEN a search far from the origin THEN its cells are in the world, until it is forgotten`() = runBlocking {
+        val wall = (-5..5).map { Point(500, it) }
+        repository.addObstacle(wall)
+
+        val path = getPath(Point(490, 0), Point(510, 0))
+
+        val centres = repository.getExploredCells().value!!.centres
+        assertTrue(centres.containsAll(path))
+        assertTrue(centres.none { it in wall })
+        repository.forgetSearch()
+        assertNull(repository.getExploredCells().value)
+        getPath(Point(490, 0), Point(510, 0))
+        repository.clearMemorySpace()
+        assertNull(repository.getExploredCells().value)
     }
 
     @Test

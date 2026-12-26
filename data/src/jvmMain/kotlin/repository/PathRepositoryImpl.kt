@@ -4,7 +4,10 @@ import exception.GoalTooFarException
 import factory.PathFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import model.ExploredCells
 import model.GridSpace
 import model.Line
 import model.Point
@@ -50,6 +53,9 @@ internal class PathRepositoryImpl(
     /** Points where an obstacle has been seen, by cell. The map itself has no fixed size. */
     private val obstacles = mutableMapOf<Cell, MutableList<Point>>()
 
+    /** Only of the last search: until somebody needs the cells, they hold the memory of the search. */
+    private val explored = MutableStateFlow<ExploredCells?>(null)
+
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
         val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
@@ -73,15 +79,26 @@ internal class PathRepositoryImpl(
         val grid = Array(width.toInt()) { BooleanArray(height.toInt()) { true } }
         obstacles.keys.forEach { grid[it.x - minX][it.y - minY] = false }
 
-        val path = withContext(searchDispatcher) {
-            pathFactory.get(
+        fun toWorld(points: List<Point>) = points.map { it.movedBy(minX.toDouble(), minY.toDouble()) }
+
+        // A cancelled search ends here, so it does not replace the cells of the next one.
+        val (path, looked) = withContext(searchDispatcher) {
+            val search = pathFactory.search(
                 start = Point(from.x - minX, from.y - minY),
                 goal = Point(to.x - minX, to.y - minY),
                 space = GridSpace(grid),
                 heading = start.currentTiltAngle,
-            ).map { it.movedBy(minX.toDouble(), minY.toDouble()) }
+            )
+            toWorld(search.path) to ExploredCells { toWorld(search.explored.centres) }
         }
+        explored.value = looked
         return if (path.isEmpty() || path.last() == goal) path else path + goal
+    }
+
+    override fun getExploredCells(): StateFlow<ExploredCells?> = explored
+
+    override fun forgetSearch() {
+        explored.value = null
     }
 
     override fun getStartPoint(start: Point, isReachable: (Point) -> Boolean) =
@@ -96,6 +113,7 @@ internal class PathRepositoryImpl(
 
     override suspend fun clearMemorySpace() {
         obstacles.clear()
+        forgetSearch()
     }
 
     /** The free cell nearest to [point] among those around it whose centre is [suitable]. */
