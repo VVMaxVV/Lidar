@@ -21,7 +21,7 @@ internal class LidarColorsTest {
                 val texts = mapOf(
                     "text" to (ink to surface),
                     "hint" to (muted to surface),
-                    "rail or view button" to (muted to background),
+                    "rail, view button or algorithm that is not ready" to (muted to background),
                     "open panel" to (accent to soft),
                     "hint of the chosen algorithm" to (muted to soft),
                     "Go to goal" to (onAccent to accent),

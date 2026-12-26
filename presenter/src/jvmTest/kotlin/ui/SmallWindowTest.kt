@@ -36,6 +36,7 @@ internal class SmallWindowTest {
         "Drive" to "The same keys work unless you are typing in a field.",
         "Lidar" to "Reset to defaults",
         "Map" to "Clear trajectory",
+        "Path" to "Explored cells",
     )
 
     // What is inside the frame of the window on 1366x768 at 150%

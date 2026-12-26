@@ -26,8 +26,9 @@ The buttons on the left open and close four panels:
 - Drive: the goal and the manual control.
   - Set goal: set the goal from the X and Y fields. Enter in a field does the same.
   - The six buttons move and turn the robot while they are held. A short click moves it a little.
-- Path: the algorithm that looks for the path, A* is the only one now. While the autopilot drives, its card shows
-  the length of the rest of the path and how many cells the last search has looked at.
+- Path: the algorithm that looks for the path. A* is the only one that can be selected now, D* Lite is not ready yet.
+  While the autopilot drives, the card of the selected one shows the length of the rest of the path and how many
+  cells the last search has looked at.
   - Planned path, Explored cells: show or hide them on the map.
 - Lidar: the number of sectors, the field of view and the ranges of the lidar. Type a whole number or move the slider,
   the change is applied at once. Reset to defaults brings the first values back.

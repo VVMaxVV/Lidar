@@ -7,6 +7,7 @@ import di.presenterModule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import viewModel.SimulatorViewModel
@@ -14,7 +15,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /** The real window of the [rule] with the real application behind it, the simulation runs in virtual time. */
-internal class TestApp(private val rule: ComposeContentTestRule) {
+internal class TestApp(private val rule: ComposeContentTestRule, overrides: Module.() -> Unit = {}) {
     private val scheduler = TestCoroutineScheduler()
     private val koin = koinApplication {
         modules(
@@ -24,6 +25,7 @@ internal class TestApp(private val rule: ComposeContentTestRule) {
             module {
                 single<TimeSource> { scheduler.timeSource }
                 single<CoroutineDispatcher> { StandardTestDispatcher(scheduler) }
+                overrides()
             },
         )
     }.koin
