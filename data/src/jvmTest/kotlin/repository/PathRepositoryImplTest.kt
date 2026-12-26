@@ -104,6 +104,21 @@ internal class PathRepositoryImplTest {
     }
 
     @Test
+    fun `GIVEN the algorithm is changed there and back during a search THEN its cells are not shown`() = runBlocking {
+        lateinit var repository: PathRepository
+        val aStar = FakePathFactory {
+            repository.setAlgorithm(PathAlgorithm.D_STAR_LITE)
+            repository.setAlgorithm(PathAlgorithm.A_STAR)
+        }
+        val factories = mapOf(PathAlgorithm.A_STAR to aStar, PathAlgorithm.D_STAR_LITE to FakePathFactory())
+        repository = PathRepositoryImpl(PathFactories(factories))
+
+        repository.getPath(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)), Point(5, 0)) { true }
+
+        assertNull(repository.getExploredCells().value)
+    }
+
+    @Test
     fun `GIVEN goal too far to search THEN it is told`() {
         listOf(
             Point(2_000_000_000, 2_000_000_000),

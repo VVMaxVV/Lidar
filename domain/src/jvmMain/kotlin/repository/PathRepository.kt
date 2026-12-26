@@ -14,6 +14,9 @@ interface PathRepository {
     fun getAlgorithm(): PathAlgorithm
     fun setAlgorithm(algorithm: PathAlgorithm)
 
+    /** Another number after every change of the algorithm, also after a change there and back. */
+    fun getAlgorithmRevision(): Int
+
     /**
      * The fastest path to [goal] over the free cells of the known map, turns included, or an empty list if there is none.
      * A passage narrower than 2 units can have no free cell, although the robot fits there.

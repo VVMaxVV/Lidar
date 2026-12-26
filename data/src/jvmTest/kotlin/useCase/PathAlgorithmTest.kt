@@ -56,6 +56,25 @@ internal class PathAlgorithmTest {
         }
 
     @Test
+    fun `GIVEN a drive WHEN the algorithm is changed there and back within a step THEN the cells come back too`() =
+        simulator.run {
+            simulator.start(FOURTH, Point(0, 0))
+            val drive = launch { simulator.drive(Point(80, 15)) }
+            delay(1.seconds)
+            val searches = simulator.searches
+
+            select(PathAlgorithm.D_STAR_LITE)
+            select(PathAlgorithm.A_STAR)
+            assertNull(explored.value)
+            delay(20.milliseconds)
+
+            assertEquals(searches + 1, simulator.searches)
+            assertTrue(simulator.plannedPath.isNotEmpty())
+            assertTrue(explored.value!!.centres.isNotEmpty())
+            drive.cancel()
+        }
+
+    @Test
     fun `GIVEN a drive WHEN its own algorithm is selected again THEN the path stays`() = simulator.run {
         simulator.start(FOURTH, Point(0, 0))
         val drive = launch { simulator.drive(Point(80, 15)) }

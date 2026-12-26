@@ -5,7 +5,6 @@ import exception.GoalPointNotDefinedException
 import exception.PathNotExistException
 import exception.RobotStuckException
 import model.Motion
-import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Robot
@@ -44,8 +43,8 @@ internal class MoveToGoalUseCaseImpl(
     private val steering: Steering,
     private val loop: SimulationLoop,
 ) : MoveToGoalUseCase {
-    /** What is left of the path to [goal] that [algorithm] has found. */
-    private class Route(val goal: Point, val algorithm: PathAlgorithm, var points: List<Point>)
+    /** What is left of the path to [goal], found while the algorithm had this [algorithmRevision]. */
+    private class Route(val goal: Point, val algorithmRevision: Int, var points: List<Point>)
 
     /** The drive started last, only its path may be shown. */
     private var latestDrive: Any? = null
@@ -112,17 +111,18 @@ internal class MoveToGoalUseCaseImpl(
     private suspend fun plan(): Route {
         while (true) {
             val goal = goal()
-            val algorithm = pathRepository.getAlgorithm()
+            val revision = pathRepository.getAlgorithmRevision()
             val points = getPathUseCase.execute(currentPosition(), goal)
             // Another algorithm was selected during the search, so its result is out of date.
-            if (algorithm != pathRepository.getAlgorithm()) continue
+            if (revision != pathRepository.getAlgorithmRevision()) continue
             if (points.isEmpty()) throw PathNotExistException()
-            return Route(goal, algorithm, points)
+            return Route(goal, revision, points)
         }
     }
 
     /** Whether the user has not changed the goal or the algorithm since the search. */
-    private fun isWanted(route: Route) = route.goal == goal() && route.algorithm == pathRepository.getAlgorithm()
+    private fun isWanted(route: Route) =
+        route.goal == goal() && route.algorithmRevision == pathRepository.getAlgorithmRevision()
 
     private fun steer(route: Route, seconds: Double): Motion? {
         val position = currentPosition()

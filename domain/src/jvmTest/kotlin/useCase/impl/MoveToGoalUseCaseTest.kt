@@ -210,6 +210,27 @@ internal class MoveToGoalUseCaseTest {
         }
     }
 
+    @Test
+    fun `GIVEN the algorithm is changed there and back during a search THEN its path is not used`() = runTest {
+        val goal = Point(0, 10)
+        val map = EmptyMap()
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        val drive = moveToGoal(positions, goal, planningTime = { 1.seconds }, map = map) {
+            if (searches == 1) listOf(Point(5, 0), goal) else listOf(goal)
+        }
+        val select = SetPathAlgorithmUseCaseImpl(map, planned)
+        val job = launch { drive.execute() }
+
+        delay(0.3.seconds)
+        select.execute(PathAlgorithm.D_STAR_LITE)
+        delay(0.3.seconds)
+        select.execute(PathAlgorithm.A_STAR)
+        job.join()
+
+        assertEquals(2, searches)
+        assertEquals(listOf(listOf(goal), emptyList()), planned.shown)
+    }
+
     /** The robot sees the goal only from the corner, so it has to go there first. */
     private fun mapWithCorner(goal: Point) = object : PathRepository by EmptyMap() {
         override fun isWayClear(from: Point, to: Point) = to != goal

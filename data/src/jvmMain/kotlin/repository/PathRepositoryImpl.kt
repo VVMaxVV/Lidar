@@ -52,6 +52,7 @@ internal class PathRepositoryImpl(
     private val searchDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PathRepository {
     private var algorithm = PathAlgorithm.DEFAULT
+    private var algorithmRevision = 0
 
     /** Points where an obstacle has been seen, by cell. The map itself has no fixed size. */
     private val obstacles = mutableMapOf<Cell, MutableList<Point>>()
@@ -65,12 +66,16 @@ internal class PathRepositoryImpl(
 
     override fun setAlgorithm(algorithm: PathAlgorithm) {
         require(algorithm in getAlgorithms()) { "$algorithm is not implemented" }
+        if (algorithm == this.algorithm) return
         this.algorithm = algorithm
+        algorithmRevision++
     }
 
+    override fun getAlgorithmRevision(): Int = algorithmRevision
+
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
-        val used = algorithm
-        val pathFactory = pathFactories[used]
+        val revision = algorithmRevision
+        val pathFactory = pathFactories[algorithm]
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
         val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
         // Next to a wall another cell can be the only one with a clear way to the goal.
@@ -107,7 +112,7 @@ internal class PathRepositoryImpl(
             toWorld(search.path) to ExploredCells { toWorld(search.explored.centres) }
         }
         // Another algorithm can be selected while the search runs.
-        if (used == algorithm) explored.value = looked
+        if (revision == algorithmRevision) explored.value = looked
         return if (path.isEmpty() || path.last() == goal) path else path + goal
     }
 
