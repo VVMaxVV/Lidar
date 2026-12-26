@@ -264,4 +264,38 @@ internal class MoveToGoalUseCaseTest {
         second.join()
         assertEquals(listOf(listOf(goal), emptyList()), planned.shown)
     }
+
+    @Test
+    fun `GIVEN drive cancelled while it plans again THEN its path is gone while the next one searches`() = runTest {
+        val corner = Point(0, 20)
+        val goal = Point(10, 20)
+        var isSeen = false
+        val map = object : PathRepository by EmptyMap() {
+            override fun isWayClear(from: Point, to: Point) = to != goal
+            override fun getClearance(from: Point, to: Point) =
+                if (isSeen && from == corner && to == goal) 0.0 else Double.POSITIVE_INFINITY
+        }
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        val planningTime = { if (searches == 1) Duration.ZERO else 1.seconds }
+        val drive = moveToGoal(positions, goal, planningTime = planningTime, map = map) { listOf(corner, goal) }
+        val first = launch { drive.execute() }
+        delay(300.milliseconds)
+        isSeen = true
+        delay(20.milliseconds)
+        assertEquals(2, searches)
+        assertEquals(listOf(corner, goal), planned.state.value)
+
+        first.cancel()
+        val second = launch { drive.execute() }
+        delay(100.milliseconds)
+
+        // Both are searching now
+        assertTrue(!first.isCompleted)
+        assertEquals(3, searches)
+        assertEquals(emptyList<Point>(), planned.state.value)
+        first.join()
+        assertTrue(second.isActive)
+        assertEquals(emptyList<Point>(), planned.state.value)
+        second.cancel()
+    }
 }
