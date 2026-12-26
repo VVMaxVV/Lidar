@@ -2,6 +2,7 @@ package ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -54,7 +55,8 @@ internal fun MapCanvas(
 ) {
     val colors = LidarTheme.colors
     val trajectory = remember { WayPath() }
-    val cells = remember { CellsPath() }
+    val cells = remember { CellsImage() }
+    DisposableEffect(cells) { onDispose(cells::clear) }
     Canvas(modifier.clipToBounds()) {
         val scale = scales.at(size)
         val viewport = scale.viewport
@@ -62,7 +64,9 @@ internal fun MapCanvas(
 
         drawPath(scale.grid, colors.grid, style = Stroke(1.dp.toPx()))
         if (state.areExploredCellsVisible && exploredCells.isNotEmpty()) {
-            drawPath(cells.get(exploredCells, viewport), colors.muted, CELL_ALPHA)
+            cells.draw(this, exploredCells, viewport, colors.muted.copy(alpha = CELL_ALPHA))
+        } else {
+            cells.clear()
         }
         drawScan(state.worldRays, viewport, colors)
         if (state.isTrajectoryVisible && state.trajectory.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,8 +16,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.toSize
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -26,6 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ui.Pixels.Companion.isNear
+import ui.theme.DarkColors
+import ui.theme.LidarColors
 import ui.theme.LightColors
 import viewModel.PathAlgorithm
 import viewModel.SimulatorState
@@ -39,9 +47,14 @@ internal class PathPanelTest {
 
     private val app = TestApp(rule)
 
+    private lateinit var textMeasurer: TextMeasurer
+
     @Before
     fun setUp() {
-        rule.setContent { app.window.start() }
+        rule.setContent {
+            textMeasurer = rememberTextMeasurer()
+            app.window.start()
+        }
         app.waitABit()
         railButton("Path").performClick()
     }
@@ -106,28 +119,64 @@ internal class PathPanelTest {
         switch("Explored cells").assertIsOn()
     }
 
-    @Test
-    fun `GIVEN a drive THEN the switches change the map`() {
-        val cell = LightColors.muted.copy(alpha = 0.2f).compositeOver(LightColors.surface)
-        app.viewModel.setGoal("0", "15")
+    /** Drives to a goal behind the robot: its rays do not cover the cells there, and the grid only some of them. */
+    private fun startDrive() {
+        app.viewModel.setGoal("8", "-7")
         app.viewModel.toggleMoveToGoal()
         app.waitABit()
-        val before = map()
+        assertTrue(app.state.plannedPath.isNotEmpty())
+    }
+
+    /** Where the map is empty now in the middle of an explored cell: no letter, wall, ray or line is there. */
+    private fun emptyPlacesOfCells(map: Pixels): List<Offset> {
+        val size = rule.onNodeWithTag("map").fetchSemanticsNode().size.toSize()
+        val viewport = MapScales(app.state.location!!.walls, rule.density) {
+            textMeasurer.measure(it)
+        }.at(size).viewport
+        val places = app.viewModel.exploredCells.value.map(viewport::toScreen)
+        return places.filter { map.spotAt(it) == LightColors.surface }.also { assertTrue("$places", it.size >= 3) }
+    }
+
+    private fun assertCells(places: List<Offset>, colors: LidarColors) {
+        val cell = colors.muted.copy(alpha = 0.2f).compositeOver(colors.surface)
+        val map = map()
+        places.forEach { assertTrue("${map.spotAt(it)?.hex} at $it", map.spotAt(it)?.isNear(cell) == true) }
+    }
+
+    @Test
+    fun `GIVEN a drive THEN the explored cells are on the map while they are switched on and the robot drives`() {
+        startDrive()
+        app.viewModel.showPlannedPath(false)
+        app.refresh()
+        val places = emptyPlacesOfCells(map())
 
         switch("Explored cells").performClick()
-        switch("Planned path").performClick()
-        app.waitABit()
+        app.refresh()
+        assertCells(places, LightColors)
 
-        val after = map()
-        assertTrue(app.state.plannedPath.isNotEmpty())
-        assertTrue("${before.countNear(cell)}", before.countNear(cell) < 100)
-        assertTrue("${after.countNear(cell)}", after.countNear(cell) > 200)
-        // The goal itself stays
-        val goal = LightColors.goal
-        assertTrue(after.count(goal) in 1 until before.count(goal))
+        rule.onNodeWithContentDescription("Switch light or dark theme").performClick()
+        app.refresh()
+        assertCells(places, DarkColors)
+
+        rule.onNodeWithContentDescription("Switch light or dark theme").performClick()
         app.viewModel.toggleMoveToGoal()
-        app.waitABit()
-        assertTrue("${map().countNear(cell)}", map().countNear(cell) < 100)
+        app.refresh()
+        val stopped = map()
+        places.forEach { assertEquals(LightColors.surface, stopped.spotAt(it)) }
+    }
+
+    @Test
+    fun `GIVEN a drive THEN the planned path can be switched off, the goal stays`() {
+        startDrive()
+        val before = map().placesNear(LightColors.goal)
+
+        switch("Planned path").performClick()
+        app.refresh()
+
+        // The robot has not moved, so everything else is the same, the letters too
+        val after = map().placesNear(LightColors.goal)
+        assertTrue(after.isNotEmpty() && before.containsAll(after))
+        assertTrue("${before.size} and ${after.size}", before.size > after.size)
     }
 
     @Test

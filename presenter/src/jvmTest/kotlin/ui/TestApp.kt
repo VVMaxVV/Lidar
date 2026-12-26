@@ -32,6 +32,15 @@ internal class TestApp(private val rule: ComposeContentTestRule) {
     val state get() = viewModel.state.value
     private val y get() = state.position?.currentCoordinates?.y ?: 0.0
 
+    /** Shows what has been changed, but the time stands still, and the robot too. */
+    fun refresh() {
+        repeat(3) {
+            rule.waitForIdle()
+            scheduler.runCurrent()
+        }
+        rule.waitForIdle()
+    }
+
     /** Returns how far the robot goes along Y in the meantime. */
     fun waitABit(): Double {
         rule.waitForIdle()

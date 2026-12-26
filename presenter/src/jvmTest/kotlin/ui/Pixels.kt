@@ -1,9 +1,12 @@
 package ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
 import kotlin.math.abs
 
 /** Longer than any straight part of a letter. */
@@ -31,15 +34,22 @@ internal class Pixels(image: ImageBitmap) {
 
     fun count(color: Color) = all.count { it == color }
 
-    fun hasText(color: Color) = countNear(color) > 0
+    fun hasText(color: Color) = all.any { it.isNear(color) }
 
-    fun countNear(color: Color) = all.count { it.isNear(color) }
+    /** The color of the pixel and of everything around it, or null if they differ. */
+    fun spotAt(place: Offset): Color? {
+        val (x, y) = place.round()
+        if (x !in 1 until map.width - 1 || y !in 1 until map.height - 1) return null
+        val color = map[x, y]
+        return color.takeIf { (-1..1).all { dy -> (-1..1).all { dx -> map[x + dx, y + dy] == color } } }
+    }
+
+    fun placesNear(color: Color): Set<IntOffset> =
+        ys.flatMap { y -> xs.filter { map[it, y].isNear(color) }.map { IntOffset(it, y) } }.toSet()
 
     /** Whether the [color] fills a square of 3x3 pixels: the smooth edge of a letter is thinner. */
     fun hasSpot(color: Color) = (1 until map.height - 1).any { y ->
-        (1 until map.width - 1).any { x ->
-            map[x, y] == color && (-1..1).all { dy -> (-1..1).all { dx -> map[x + dx, y + dy] == color } }
-        }
+        (1 until map.width - 1).any { x -> map[x, y] == color && spotAt(Offset(x.toFloat(), y.toFloat())) == color }
     }
 
     fun hasLine(color: Color) = ys.any { row(it).hasRun(color) } || xs.any { column(it).hasRun(color) }
@@ -52,6 +62,8 @@ internal class Pixels(image: ImageBitmap) {
         }
     }
 
-    private fun Color.isNear(other: Color) =
-        listOf(red - other.red, green - other.green, blue - other.blue).all { abs(it) * 255 <= TEXT_TOLERANCE }
+    companion object {
+        fun Color.isNear(other: Color) =
+            listOf(red - other.red, green - other.green, blue - other.blue).all { abs(it) * 255 <= TEXT_TOLERANCE }
+    }
 }
