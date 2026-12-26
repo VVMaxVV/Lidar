@@ -29,7 +29,7 @@ internal class DistanceToCollisionMapper {
 
     /** Every border of the sectors ends where the further one of its two sectors does. */
     fun cutAtSeenArea(borders: List<Ray>, seenArea: List<Point>): List<Ray> {
-        // The view has just changed and there is no scan for it yet
+        // Nothing has been scanned with this view
         if (seenArea.size != 2 * (borders.size - 1)) return borders
         return borders.mapIndexed { index, border ->
             val ends = listOfNotNull(seenArea.getOrNull(2 * index - 1), seenArea.getOrNull(2 * index))

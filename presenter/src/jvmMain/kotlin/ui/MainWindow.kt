@@ -33,7 +33,7 @@ import viewModel.SimulatorViewModel
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
     fun start() {
-        // The only subscriptions to the view model, with the one in exploredCells.
+        // The only subscriptions to the view model, with the ones in exploredCells and in the Lidar panel.
         val state by viewModel.state.collectAsState()
         val message by viewModel.message.collectAsState()
         val layout = remember { WindowLayout() }
@@ -60,7 +60,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                         .focusRequester(focus)
                         .focusable(),
                 ) {
-                    Menu(layout, goal, keys, state, exploredCells.size)
+                    Menu(layout, goal, keys, state, exploredCells.size, takeFocus)
                     Column(Modifier.weight(1f)) {
                         Header(layout)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
@@ -97,6 +97,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         keys: DrivingKeys,
         state: SimulatorState,
         exploredCells: Int,
+        takeFocus: () -> Unit,
     ) {
         // Keeps what is typed in a panel while another one or none is open
         val panels = rememberSaveableStateHolder()
@@ -108,7 +109,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                 when (panel) {
                     Panel.DRIVE -> DrivePanel(goal, viewModel, keys)
                     Panel.PATH -> PathPanel(state, exploredCells, viewModel)
-                    Panel.LIDAR -> LidarParametersPanel(viewModel, keys::typingIn)
+                    Panel.LIDAR -> LidarPanel(viewModel, keys, takeFocus)
                     Panel.MAP -> MapPanel(state.isTrajectoryVisible, viewModel)
                 }
             }

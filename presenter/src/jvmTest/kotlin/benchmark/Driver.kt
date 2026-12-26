@@ -3,6 +3,7 @@ package benchmark
 import model.Position
 import model.sealedClass.Movements
 import org.koin.java.KoinJavaComponent.get
+import viewModel.LidarSettings
 import viewModel.Movement
 import viewModel.SimulatorViewModel
 
@@ -11,7 +12,7 @@ class Driver(private val app: App) {
     private val viewModel: SimulatorViewModel = get(SimulatorViewModel::class.java)
 
     fun setup() {
-        viewModel.setupConfiguration(16, 48.0, 50.0, 45.0)
+        viewModel.changeLidar { LidarSettings(sectors = 16, fov = 48, visible = 45, measured = 50) }
         app.settle()
         viewModel.setLocation(viewModel.locations[2])
         app.settle()
