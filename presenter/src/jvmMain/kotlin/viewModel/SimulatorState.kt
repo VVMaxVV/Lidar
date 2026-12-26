@@ -11,6 +11,8 @@ internal data class SimulatorState(
     val position: Position? = null,
     val goal: Point? = null,
     val trajectory: List<Point> = emptyList(),
+    /** Where the autopilot is going to drive from [position], empty while it does not drive. */
+    val plannedPath: List<Point> = emptyList(),
     /** Walls of the location, world coordinates. */
     val walls: List<Line> = emptyList(),
     /** Measuring rays up to the wall they hit, world coordinates. */

@@ -24,6 +24,7 @@ Run these commands from the root of the repository:
 - `W`, `A`, `S`, `D`: move the robot forward, left, backward and right.
 - Left and right arrows: turn the robot.
 - Start move: the autopilot drives the robot to the goal. Press it again to stop.
+  While it drives, the map shows the planned path as a yellow line, even if the trajectory (blue) is hidden.
 - Set goal by coordinate: set the goal from the x and y fields.
 - Show trajectory, Hide trajectory, Clear trajectory: control the trajectory shown on the map.
 - Set `<name>` location: load one of the sample locations.

@@ -37,6 +37,7 @@ import useCase.GetCurrentPositionUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
 import useCase.GetObstaclesAroundUseCase
+import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
 import useCase.GetUiRaysUseCase
@@ -66,6 +67,9 @@ private data class Scan(val sensor: Sensor, val worldRays: List<Ray>, val detect
 /** A position together with the walls around it. */
 private data class Surroundings(val location: Int, val position: Position?, val walls: List<Line>)
 
+/** The way of the robot behind it and in front of it. */
+private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point>)
+
 internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
@@ -83,6 +87,7 @@ internal class SimulatorViewModel(
     getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
+    getPlannedPathUseCase: GetPlannedPathUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
     private val settings = MutableStateFlow(UiSettings())
@@ -131,18 +136,22 @@ internal class SimulatorViewModel(
         Scan(sensor, worldRays, detections)
     }
 
+    private val ways = combine(getTrajectoryUseCase.execute(), getPlannedPathUseCase.execute(), ::Ways)
+
     /** After an error in its calculation it never changes again, only a message tells about it. */
     val state: StateFlow<SimulatorState> = combine(
         settings,
         surroundings,
         getGoalPointUseCase.execute(),
-        getTrajectoryUseCase.execute(),
+        ways,
         scan,
-    ) { ui, surroundings, goal, trajectory, scan ->
+    ) { ui, surroundings, goal, ways, scan ->
         SimulatorState(
             position = surroundings.position,
             goal = goal,
-            trajectory = trajectory,
+            trajectory = ways.trajectory,
+            // A stopped autopilot can still be searching for a path, and forgets the old one only after that.
+            plannedPath = if (ui.movement == Movement.MOVING) ways.plannedPath else emptyList(),
             walls = surroundings.walls,
             worldRays = scan.worldRays,
             sensorRays = scan.sensor.rays,

@@ -9,7 +9,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import model.Point
 import util.Viewport
 import viewModel.SimulatorState
 
@@ -28,14 +30,19 @@ internal fun MiniMap(state: SimulatorState, modifier: Modifier = Modifier) {
         }
         if (state.isTrajectoryVisible) {
             // The trajectory gets a point only after some distance, so the last part goes to the robot itself.
-            (state.trajectory + listOfNotNull(state.position?.currentCoordinates)).zipWithNext { from, to ->
-                drawLine(Color.Blue, viewport.toScreen(from), viewport.toScreen(to), 3.dp.toPx())
-            }
+            drawWay(state.trajectory + listOfNotNull(state.position?.currentCoordinates), viewport, Color.Blue, 3.dp)
+        }
+        // Shown even if the trajectory is hidden: it is there only while the autopilot drives.
+        if (state.plannedPath.isNotEmpty()) {
+            drawWay(listOfNotNull(state.position?.currentCoordinates) + state.plannedPath, viewport, Color.Yellow, 2.dp)
         }
         state.goal?.let { drawMarker(viewport.toScreen(it), Color.Red) }
         state.position?.let { drawMarker(viewport.toScreen(it.currentCoordinates), Color.Green) }
     }
 }
+
+private fun DrawScope.drawWay(points: List<Point>, viewport: Viewport, color: Color, width: Dp) =
+    points.zipWithNext { from, to -> drawLine(color, viewport.toScreen(from), viewport.toScreen(to), width.toPx()) }
 
 private fun DrawScope.drawMarker(center: Offset, color: Color) =
     drawCircle(color, radius = 3.dp.toPx(), center = center)

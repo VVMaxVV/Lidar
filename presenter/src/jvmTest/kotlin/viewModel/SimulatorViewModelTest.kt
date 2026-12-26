@@ -33,6 +33,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import repository.LocationRepository
+import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
@@ -310,6 +311,57 @@ internal class SimulatorViewModelTest {
         viewModel.toggleTrajectory()
 
         awaitState { it.isTrajectoryVisible }
+    }
+
+    @Test
+    fun `GIVEN the autopilot drives THEN its path is shown even without the trajectory until it stops`() {
+        val goal = Point(0, 15)
+        viewModel.setGoal("0", "15")
+        viewModel.toggleTrajectory()
+        awaitState { it.goal == goal && it.plannedPath.isEmpty() }
+
+        val stops = listOf(
+            { viewModel.toggleMoveToGoal() },
+            { viewModel.press(Movements.MoveBackward) },
+            { viewModel.setLocation(viewModel.locations.first()) },
+        )
+        stops.forEach { stop ->
+            viewModel.toggleMoveToGoal()
+            awaitState { it.plannedPath == listOf(goal) && !it.isTrajectoryVisible }
+
+            stop()
+
+            awaitState { it.plannedPath.isEmpty() && it.movement == Movement.STOPPED }
+            viewModel.releaseAll()
+        }
+
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        awaitState { it.plannedPath == listOf(goal) }
+        scheduler.advanceUntilIdle()
+        awaitState { it.plannedPath.isEmpty() && it.position?.currentCoordinates == goal }
+    }
+
+    @Test
+    fun `GIVEN a stopped autopilot ends late THEN its path is hidden at once`() {
+        val search = CompletableDeferred<Unit>()
+        val viewModel = viewModel {
+            single<MoveToGoalUseCase> {
+                object : MoveToGoalUseCase {
+                    override suspend fun execute() {
+                        get<PlannedPathRepository>().setPath(listOf(Point(1, 2)))
+                        withContext(NonCancellable) { search.await() }
+                    }
+                }
+            }
+        }
+        viewModel.toggleMoveToGoal()
+        awaitState(viewModel) { it.plannedPath == listOf(Point(1, 2)) }
+
+        viewModel.toggleMoveToGoal()
+
+        awaitState(viewModel) { it.plannedPath.isEmpty() }
+        search.complete(Unit)
     }
 
     @Test
