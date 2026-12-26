@@ -1,8 +1,6 @@
 package ui
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusEventModifierNode
-import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -10,7 +8,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.node.ModifierNodeElement
 import model.sealedClass.Movements
 import viewModel.SimulatorViewModel
 
@@ -21,7 +18,7 @@ internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
     /** Whether the keys come to the window at all: not if the control with the focus is gone. */
     var hasFocus = false
         private set
-    private val typing = mutableSetOf<Any>()
+    private val typing = mutableSetOf<String>()
     private val isEnabled get() = hasFocus && typing.isEmpty()
 
     /** Goes to everything that gets the keys, a clicked button too. */
@@ -30,12 +27,10 @@ internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
         if (!isEnabled) releaseAll()
     }
 
-    /** Goes to a text field: typing there never moves the robot. */
-    val textField: Modifier = TextFieldElement(this)
-
-    private fun setTyping(field: Any, isTyping: Boolean) {
-        val hasChanged = if (isTyping) typing.add(field) else typing.remove(field)
-        if (hasChanged && !isEnabled) releaseAll()
+    /** Goes to the text field with this name: typing there never moves the robot. */
+    fun typingIn(field: String) = Modifier.onFocusChanged {
+        if (it.hasFocus) typing.add(field) else typing.remove(field)
+        if (!isEnabled) releaseAll()
     }
 
     private fun handle(event: KeyEvent): Boolean {
@@ -60,22 +55,5 @@ internal class DrivingKeys(private val viewModel: SimulatorViewModel) {
     fun releaseAll() {
         held.clear()
         viewModel.releaseAll()
-    }
-
-    private data class TextFieldElement(val keys: DrivingKeys) : ModifierNodeElement<TextFieldNode>() {
-        override fun create() = TextFieldNode(keys)
-
-        override fun update(node: TextFieldNode) {
-            node.keys = keys
-        }
-    }
-
-    private class TextFieldNode(var keys: DrivingKeys) :
-        Modifier.Node(),
-        FocusEventModifierNode {
-        override fun onFocusEvent(focusState: FocusState) = keys.setTyping(this, focusState.hasFocus)
-
-        // A field that is removed together with its panel does not tell that it has lost the focus
-        override fun onDetach() = keys.setTyping(this, false)
     }
 }

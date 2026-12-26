@@ -87,7 +87,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
             SidePanel(panel.title, layout::hidePanel) {
                 when (panel) {
                     Panel.DRIVE -> DrivePanel(goal, viewModel, keys)
-                    Panel.LIDAR -> LidarParametersPanel(viewModel, keys.textField)
+                    Panel.LIDAR -> LidarParametersPanel(viewModel, keys::typingIn)
                     Panel.MAP -> MapPanel(isTrajectoryVisible, viewModel)
                 }
             }

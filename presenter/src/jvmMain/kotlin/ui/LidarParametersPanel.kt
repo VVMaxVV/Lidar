@@ -31,9 +31,9 @@ private const val MEASURED_LENGTH_COUNTER_MIN_VALUE = 1
 private const val MEASURED_LENGTH_COUNTER_MAX_VALUE = 150
 private const val MEASURED_LENGTH_COUNTER_STEP_VALUE = 1
 
-/** @param fieldModifier goes to every text field */
+/** @param fieldModifier gives the modifier of the text field with this name */
 @Composable
-internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: Modifier = Modifier) {
+internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: (String) -> Modifier = { Modifier }) {
     var numberOfSectors by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_NUMBER_OF_SECTORS) }
     var fovCounter by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_HORIZONTAL_FOV) }
     var visibleRayLength by rememberSaveable { mutableStateOf<Number>(DefaultValues.DEFAULT_APPARENT_RAY_LENGTH) }
@@ -47,7 +47,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 maxValue = NUM_SECTORS_COUNTER_MAX_VALUE,
                 step = NUM_SECTORS_COUNTER_STEP_VALUE,
                 modifier = modifier,
-                fieldModifier = fieldModifier,
+                fieldModifier = fieldModifier(name),
             ) {
                 numberOfSectors = it
             }
@@ -60,7 +60,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 maxValue = HORIZONTAL_FOV_COUNTER_MAX_VALUE,
                 step = HORIZONTAL_FOV_COUNTER_STEP_VALUE,
                 modifier = modifier,
-                fieldModifier = fieldModifier,
+                fieldModifier = fieldModifier(name),
             ) {
                 fovCounter = it
             }
@@ -74,7 +74,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 step = APPARENT_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = modifier,
-                fieldModifier = fieldModifier,
+                fieldModifier = fieldModifier(name),
             ) {
                 visibleRayLength = it
             }
@@ -88,7 +88,7 @@ internal fun LidarParametersPanel(viewModel: SimulatorViewModel, fieldModifier: 
                 step = MEASURED_LENGTH_COUNTER_STEP_VALUE,
                 numberFormat = NumberFormat.Decimal(2),
                 modifier = modifier,
-                fieldModifier = fieldModifier,
+                fieldModifier = fieldModifier(name),
             ) {
                 measuredRayLength = it
             }

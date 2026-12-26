@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -110,8 +112,15 @@ internal class DrivingKeysTest {
             { rule.onNodeWithContentDescription("Hide panel").performClick() },
             { rule.onNodeWithText("Lidar").performClick() },
             { rule.onNodeWithText("Hide menu").performClick() },
+            // A screen reader does not move the focus first
+            { rule.onNodeWithText("Hide menu").performSemanticsAction(SemanticsActions.OnClick) },
         )
         hidings.forEach { hide ->
+            // Away from the wall behind the robot
+            viewModel.setLocation(viewModel.locations.first())
+            rule.onAllNodes(hasText("Show menu")).fetchSemanticsNodes().forEach { _ ->
+                rule.onNodeWithText("Show menu").performClick()
+            }
             if (rule.onAllNodes(hasText("Manual control")).fetchSemanticsNodes().isEmpty()) {
                 rule.onNodeWithText("Drive").performClick()
             }

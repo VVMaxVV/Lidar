@@ -65,7 +65,7 @@ private fun CoordinateField(
         value = value,
         onValueChange = onChange,
         modifier = modifier
-            .then(keys.textField)
+            .then(keys.typingIn("goal $axis"))
             .onPreviewKeyEvent {
                 val isEnter = it.key == Key.Enter || it.key == Key.NumPadEnter
                 if (isEnter && it.type == KeyEventType.KeyDown) goal.apply()
