@@ -31,7 +31,9 @@ internal class Pixels(image: ImageBitmap) {
 
     fun count(color: Color) = all.count { it == color }
 
-    fun hasText(color: Color) = all.any { it.isNear(color) }
+    fun hasText(color: Color) = countNear(color) > 0
+
+    fun countNear(color: Color) = all.count { it.isNear(color) }
 
     /** Whether the [color] fills a square of 3x3 pixels: the smooth edge of a letter is thinner. */
     fun hasSpot(color: Color) = (1 until map.height - 1).any { y ->

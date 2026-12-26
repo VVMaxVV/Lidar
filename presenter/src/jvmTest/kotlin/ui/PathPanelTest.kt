@@ -1,5 +1,6 @@
 package ui
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,9 +11,11 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import model.Point
 import model.Position
@@ -23,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ui.theme.LightColors
 import viewModel.PathAlgorithm
 import viewModel.SimulatorState
 
@@ -49,6 +53,8 @@ internal class PathPanelTest {
     )
 
     private fun switch(name: String) = rule.onNode(hasText(name) and isToggleable())
+
+    private fun map() = Pixels(rule.onNodeWithTag("map").captureToImage())
 
     private fun card() = rule.onNode(hasRole(Role.RadioButton))
 
@@ -91,12 +97,37 @@ internal class PathPanelTest {
     fun `GIVEN the switches THEN they keep their state while another panel is open`() {
         switch("Planned path").assert(hasRole(Role.Switch)).assertIsOn().performClick()
         switch("Explored cells").assert(hasRole(Role.Switch)).assertIsOff().performClick()
+        app.waitABit()
 
         railButton("Map").performClick()
         railButton("Path").performClick()
 
         switch("Planned path").assertIsOff()
         switch("Explored cells").assertIsOn()
+    }
+
+    @Test
+    fun `GIVEN a drive THEN the switches change the map`() {
+        val cell = LightColors.muted.copy(alpha = 0.2f).compositeOver(LightColors.surface)
+        app.viewModel.setGoal("0", "15")
+        app.viewModel.toggleMoveToGoal()
+        app.waitABit()
+        val before = map()
+
+        switch("Explored cells").performClick()
+        switch("Planned path").performClick()
+        app.waitABit()
+
+        val after = map()
+        assertTrue(app.state.plannedPath.isNotEmpty())
+        assertTrue("${before.countNear(cell)}", before.countNear(cell) < 100)
+        assertTrue("${after.countNear(cell)}", after.countNear(cell) > 200)
+        // The goal itself stays
+        val goal = LightColors.goal
+        assertTrue(after.count(goal) in 1 until before.count(goal))
+        app.viewModel.toggleMoveToGoal()
+        app.waitABit()
+        assertTrue("${map().countNear(cell)}", map().countNear(cell) < 100)
     }
 
     @Test
