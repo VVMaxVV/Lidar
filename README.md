@@ -29,7 +29,8 @@ The buttons on the left open and close four panels:
 - Path: the algorithm that looks for the path, A* is the only one now. While the autopilot drives, its card shows
   the length of the rest of the path and how many cells the last search has looked at.
   - Planned path, Explored cells: show or hide them on the map.
-- Lidar: the field of view, the number of sectors and the ranges of the lidar. Set config applies them.
+- Lidar: the number of sectors, the field of view and the ranges of the lidar. Type a whole number or move the slider,
+  the change is applied at once. Reset to defaults brings the first values back.
 - Map: Set `<name>` location loads one of the sample locations.
   Show trajectory, Hide trajectory and Clear trajectory control the way behind the robot (a blue line).
 
@@ -38,6 +39,7 @@ The rest of the window:
 - Click a point on the map to set the goal there. The goal is rounded to whole units.
 - `W`, `A`, `S`, `D`: move the robot forward, left, backward and right.
 - Left and right arrows: turn the robot. The keys do not work while you are typing in a text field.
+  If you go to a slider with Tab, the arrow keys move the slider. Click the map to turn the robot again.
 - Go to goal: the autopilot drives the robot to the goal. Press Stop to stop it.
   While it drives, the map shows the planned path as a dashed orange line, even if the trajectory is hidden,
   unless Planned path is switched off. The bottom line shows how long the rest of the path is.

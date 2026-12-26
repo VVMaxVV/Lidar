@@ -34,7 +34,7 @@ internal class SmallWindowTest {
     /** The rail buttons and the last thing in their panels. */
     private val panels = mapOf(
         "Drive" to "The same keys work unless you are typing in a field.",
-        "Lidar" to "Set config",
+        "Lidar" to "Reset to defaults",
         "Map" to "Clear trajectory",
     )
 

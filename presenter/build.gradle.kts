@@ -15,7 +15,6 @@ kotlin {
             implementation(project(":core"))
             implementation(project(":domain"))
             implementation(compose.desktop.currentOs)
-            implementation(libs.material.icons.extended)
         }
     }
 }

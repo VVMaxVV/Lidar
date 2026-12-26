@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -35,11 +36,15 @@ import org.junit.Test
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import repository.LidarDataRepository
 import repository.LocationRepository
 import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import useCase.ScanUseCase
+import useCase.SetupLidarConfigurationUseCase
+import kotlin.math.atan2
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -94,19 +99,105 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
-    fun `GIVEN impossible lidar parameters THEN a message is shown and the next ones work`() {
+    fun `GIVEN changed lidar parameters THEN they are applied`() {
         awaitState { it.view != null }
-        viewModel.setupConfiguration(0, 48.0, 50.0, 45.0)
-        assertEquals(defaultView, awaitState { viewModel.message.value?.text == "Incorrect lidar configuration" }.view)
-        viewModel.setupConfiguration(16, 48.0, 50.0, visibleRange = 0.0)
-        assertEquals(defaultView, awaitState { viewModel.message.value?.id == 2L }.view)
 
-        viewModel.setupConfiguration(8, 48.0, 50.0, 40.0)
+        viewModel.changeLidar { LidarSettings(sectors = 8, fov = 48, visible = 40, measured = 50) }
 
         val state = awaitState { it.view?.sectors == 8 && it.worldRays.size == 8 }
         assertEquals(LidarConfiguration(8, 48.0, 40.0), state.view)
         // The borders of 8 sectors
         assertEquals(9, state.sensorRays.size)
+    }
+
+    @Test
+    fun `GIVEN changes faster than the lidar THEN only the last one is applied`() {
+        val applied = mutableListOf<LidarConfiguration>()
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        applied += configuration
+                        delay(10.milliseconds)
+                    }
+                }
+            }
+        }
+        scheduler.runCurrent()
+
+        // While the first one is still being applied
+        (1..150).forEach { range -> viewModel.changeLidar { it.copy(measured = range) } }
+        awaitState(viewModel) { viewModel.lidar.value.measured == 150 }
+        assertEquals(listOf(50.0, 150.0), applied.map { it.maxRange })
+
+        // Only the picture depends on the visible range
+        viewModel.changeLidar { it.copy(visible = 10) }
+        awaitState(viewModel) { true }
+        assertEquals(2, applied.size)
+    }
+
+    @Test
+    fun `GIVEN a change that the lidar fails on THEN a message is shown and the next one works`() {
+        val applied = mutableListOf<Int>()
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        if (configuration.sectors == 8) error("broken")
+                        applied += configuration.sectors
+                    }
+                }
+            }
+        }
+        awaitState(viewModel) { true }
+
+        viewModel.changeLidar { it.copy(sectors = 8) }
+        awaitState(viewModel) { viewModel.message.value?.text == "Unexpected error: broken" }
+        viewModel.changeLidar { it.copy(sectors = 9) }
+        awaitState(viewModel) { true }
+
+        assertEquals(listOf(16, 9), applied)
+    }
+
+    @Test
+    fun `GIVEN the lidar changes during a drive THEN every picture belongs to one configuration`() {
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    // Slow, so the settings change and the robot scans by itself in the meantime
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        delay(5.milliseconds)
+                        get<LidarDataRepository>().setConfiguration(configuration)
+                        delay(5.milliseconds)
+                        get<ScanUseCase>().execute()
+                    }
+                }
+            }
+        }
+        val pictures = mutableListOf<SimulatorState>()
+        val collecting = CoroutineScope(StandardTestDispatcher(scheduler))
+            .launch { viewModel.state.collect(pictures::add) }
+        awaitState(viewModel) { it.view != null }
+        viewModel.press(Movements.MoveForward)
+
+        for (step in 0 until 40) {
+            viewModel.changeLidar { it.copy(sectors = 1 + step % 32, fov = 16 + step, visible = 5 + step) }
+            scheduler.advanceTimeBy(7.milliseconds)
+            scheduler.runCurrent()
+        }
+        collecting.cancel()
+
+        assertTrue(pictures.map { it.position }.distinct().size > 5)
+        assertTrue(pictures.map { it.view }.distinct().size > 20)
+        pictures.mapNotNull { state -> state.view?.let { state to it } }.forEach { (state, view) ->
+            assertEquals(view.sectors, state.worldRays.size)
+            assertEquals(2 * view.sectors, state.seenArea.size)
+            assertEquals(view.sectors + 1, state.sensorRays.size)
+            // The first and the last measuring ray are half a sector away from the edges
+            val rays = state.worldRays.map { ray -> atan2(ray.end.y - ray.start.y, ray.end.x - ray.start.x) }
+            val between = Math.toDegrees(rays.max() - rays.min())
+            assertEquals(view.horizontalFov - view.sectorAngle, between, 1e-6)
+        }
     }
 
     @Test
@@ -158,7 +249,7 @@ internal class SimulatorViewModelTest {
         awaitState(viewModel) { it.view == defaultView }
         isBroken = true
 
-        viewModel.setupConfiguration(8, 48.0, 50.0, 45.0)
+        viewModel.changeLidar { it.copy(sectors = 8) }
 
         awaitState(viewModel) {
             viewModel.message.value?.text == "The picture is frozen, restart the app: broken" && it.view == defaultView
@@ -274,7 +365,7 @@ internal class SimulatorViewModelTest {
 
     @Test
     fun `GIVEN a ray that reaches no wall THEN it has its full length`() {
-        viewModel.setupConfiguration(1, 48.0, 5.0, 45.0)
+        viewModel.changeLidar { it.copy(sectors = 1, measured = 5) }
 
         val ray = awaitState { it.worldRays.size == 1 }.worldRays.single()
 

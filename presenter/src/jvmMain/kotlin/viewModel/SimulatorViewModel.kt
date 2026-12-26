@@ -4,6 +4,7 @@ import exception.GoalPointNotDefinedException
 import exception.GoalTooFarException
 import exception.PathNotExistException
 import exception.RobotStuckException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -44,11 +45,9 @@ import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
-import util.consts.DefaultValues
 
 /** Part of the state that only the UI owns. */
 private data class UiSettings(
-    val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
     val isPlannedPathVisible: Boolean = true,
     val areExploredCellsVisible: Boolean = false,
@@ -58,7 +57,7 @@ private data class UiSettings(
 )
 
 /** A view together with the displayed rays built for it. */
-private data class Sensor(val view: LidarConfiguration?, val rays: List<Ray>)
+private data class Sensor(val view: LidarConfiguration? = null, val rays: List<Ray> = emptyList())
 
 private data class Scan(
     val view: LidarConfiguration?,
@@ -96,6 +95,11 @@ internal class SimulatorViewModel(
 
     private val settings = MutableStateFlow(UiSettings(location = locations.first()))
 
+    private val lidarSettings = MutableStateFlow(LidarSettings())
+
+    /** What the user has set. The lidar follows a moment later, [state] shows what it has measured with. */
+    val lidar: StateFlow<LidarSettings> = lidarSettings
+
     private val messages = MutableStateFlow<Message?>(null)
 
     /** The last message. It does not go through [state], so it is shown even if the state fails. */
@@ -112,13 +116,15 @@ internal class SimulatorViewModel(
 
     // Each derived value is recalculated only when its own inputs change. Values that are drawn
     // together travel together, so the state never mixes new settings with old rays.
-    private val sensor = settings
-        .map { it.view }
-        .distinctUntilChanged()
-        .map { view -> Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty()) }
+    private val visibleRange = lidarSettings.map { it.visible }.distinctUntilChanged()
 
-    private val scan = combine(getScanResultUseCase.execute(), sensor) { result, sensor ->
-        val view = sensor.view
+    /** The last one that was shown. Only [scan] uses it. */
+    private var sensor = Sensor()
+
+    // The view comes from the scan itself, because the settings may already be newer.
+    private val scan = combine(getScanResultUseCase.execute(), visibleRange) { result, visibleRange ->
+        val view = result.configuration?.copy(maxRange = visibleRange.toDouble())
+        if (view != sensor.view) sensor = Sensor(view, view?.let(getUiRaysUseCase::execute).orEmpty())
         val seenArea = view?.let { distanceToCollisionMapper.toSeenArea(result.measurements, it) }.orEmpty()
         Scan(
             view = view,
@@ -173,31 +179,28 @@ internal class SimulatorViewModel(
         .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
 
     init {
-        // The same values the parameters panel starts with.
-        setupConfiguration(
-            DefaultValues.DEFAULT_NUMBER_OF_SECTORS,
-            DefaultValues.DEFAULT_HORIZONTAL_FOV.toDouble(),
-            DefaultValues.DEFAULT_MEASURE_RAY_LENGTH.toDouble(),
-            DefaultValues.DEFAULT_APPARENT_RAY_LENGTH.toDouble(),
-        )
+        // A dragged slider changes the settings faster than the lidar scans: only the last ones count then.
+        scope.launch {
+            lidarSettings.map { it.configuration }
+                .distinctUntilChanged()
+                .collect(::setupLidar)
+        }
         scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
     }
 
-    fun setupConfiguration(numberOfSectors: Int, horizontalFov: Double, measuredRange: Double, visibleRange: Double) {
-        val config: LidarConfiguration
-        val view: LidarConfiguration
+    /** An error is only shown, so the next change of the settings works again. */
+    private suspend fun setupLidar(configuration: LidarConfiguration) {
         try {
-            config = LidarConfiguration(numberOfSectors, horizontalFov, measuredRange)
-            view = config.copy(maxRange = visibleRange)
-        } catch (_: IllegalArgumentException) {
-            showMessage("Incorrect lidar configuration")
-            return
-        }
-        scope.launch {
-            setupLidarConfigurationUseCase.execute(config)
-            settings.update { it.copy(view = view) }
+            setupLidarConfigurationUseCase.execute(configuration)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            showError("Unexpected error", e)
         }
     }
+
+    /** Shown at once and applied to the lidar as soon as it is free. */
+    fun changeLidar(change: (LidarSettings) -> LidarSettings) = lidarSettings.update(change)
 
     /** A control is pressed. It moves the robot until it is released, and takes over from the autopilot. */
     fun press(movement: Movements, source: ControlSource = ControlSource.KEYBOARD) {
