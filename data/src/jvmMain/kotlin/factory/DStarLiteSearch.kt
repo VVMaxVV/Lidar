@@ -20,6 +20,9 @@ private const val CANCELLATION_INTERVAL = 1024
  * It searches from the goal to the robot and remembers the cost from every state to the goal. After a change it
  * looks again only at the states whose cost is different now and matters for the path. In a state the robot can turn
  * to a heading beside, or go to the cell ahead.
+ *
+ * Because it starts at the goal, a detour close to the robot can make it look at nearly the whole area before it
+ * reaches the robot, much more than A* does.
  */
 internal class DStarLiteSearch(
     private val goal: Cell,

@@ -27,7 +27,9 @@ The buttons on the left open and close four panels:
   - Set goal: set the goal from the X and Y fields. Enter in a field does the same.
   - The six buttons move and turn the robot while they are held. A short click moves it a little.
 - Path: the algorithm that looks for the path. A* searches from the beginning every time. D* Lite remembers its last
-  search and looks only at the cells that a new obstacle changes. The paths of both cost the same, but can differ.
+  search and looks again only at what matters after the robot has moved or the map has changed. It searches from the
+  goal, so with a far goal and walls close to the robot it can take much longer than A*. The paths of both cost the
+  same, but can differ.
   Another algorithm can be selected during a drive too.
   While the autopilot drives, the card of the selected one shows the length of the rest of the path and how many
   cells the last search has looked at. For D* Lite this can be 0.
