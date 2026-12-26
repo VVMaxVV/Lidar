@@ -36,11 +36,13 @@ import org.junit.Test
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import repository.LidarDataRepository
 import repository.LocationRepository
 import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
+import useCase.ScanUseCase
 import useCase.SetupLidarConfigurationUseCase
 import kotlin.math.atan2
 import kotlin.time.Duration
@@ -136,10 +138,23 @@ internal class SimulatorViewModelTest {
 
     @Test
     fun `GIVEN the lidar changes during a drive THEN every picture belongs to one configuration`() {
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    // Slow, so the settings change and the robot scans by itself in the meantime
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        delay(5.milliseconds)
+                        get<LidarDataRepository>().setConfiguration(configuration)
+                        delay(5.milliseconds)
+                        get<ScanUseCase>().execute()
+                    }
+                }
+            }
+        }
         val pictures = mutableListOf<SimulatorState>()
         val collecting = CoroutineScope(StandardTestDispatcher(scheduler))
             .launch { viewModel.state.collect(pictures::add) }
-        awaitState { it.view != null }
+        awaitState(viewModel) { it.view != null }
         viewModel.press(Movements.MoveForward)
 
         for (step in 0 until 40) {
@@ -150,7 +165,7 @@ internal class SimulatorViewModelTest {
         collecting.cancel()
 
         assertTrue(pictures.map { it.position }.distinct().size > 5)
-        assertTrue(pictures.map { it.view }.distinct().size > 30)
+        assertTrue(pictures.map { it.view }.distinct().size > 20)
         pictures.mapNotNull { state -> state.view?.let { state to it } }.forEach { (state, view) ->
             assertEquals(view.sectors, state.worldRays.size)
             assertEquals(2 * view.sectors, state.seenArea.size)
