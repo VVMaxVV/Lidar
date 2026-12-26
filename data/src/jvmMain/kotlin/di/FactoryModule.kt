@@ -1,11 +1,14 @@
 package di
 
+import factory.AStarPathFactory
 import factory.ObstaclesFactory
-import factory.PathFactory
+import factory.PathFactories
+import model.PathAlgorithm
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 internal fun factoryModule() = module {
     singleOf(::ObstaclesFactory)
-    singleOf(::PathFactory)
+    singleOf(::AStarPathFactory)
+    single { PathFactories(mapOf(PathAlgorithm.A_STAR to get<AStarPathFactory>())) }
 }

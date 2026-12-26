@@ -2,10 +2,18 @@ package repository
 
 import kotlinx.coroutines.flow.StateFlow
 import model.ExploredCells
+import model.PathAlgorithm
 import model.Point
 import model.Position
 
 interface PathRepository {
+    /** The algorithms that are implemented, only these can be set. */
+    fun getAlgorithms(): Set<PathAlgorithm>
+
+    /** What the next [getPath] uses. */
+    fun getAlgorithm(): PathAlgorithm
+    fun setAlgorithm(algorithm: PathAlgorithm)
+
     /**
      * The fastest path to [goal] over the free cells of the known map, turns included, or an empty list if there is none.
      * A passage narrower than 2 units can have no free cell, although the robot fits there.

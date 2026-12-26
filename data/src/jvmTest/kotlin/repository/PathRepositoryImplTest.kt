@@ -1,8 +1,11 @@
 package repository
 
 import exception.GoalTooFarException
-import factory.PathFactory
+import factory.AStarPathFactory
+import factory.FakePathFactory
+import factory.PathFactories
 import kotlinx.coroutines.runBlocking
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Robot
@@ -15,7 +18,8 @@ import org.junit.Test
 import kotlin.math.roundToInt
 
 internal class PathRepositoryImplTest {
-    private val repository = PathRepositoryImpl(PathFactory())
+    private val repository =
+        PathRepositoryImpl(PathFactories(mapOf(PathAlgorithm.A_STAR to AStarPathFactory())))
 
     private suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean = { true }) =
         repository.getPath(Position(start, TiltAngle.ofDegrees(0.0)), goal, isReachable)
@@ -55,6 +59,48 @@ internal class PathRepositoryImplTest {
         getPath(Point(490, 0), Point(510, 0))
         repository.clearMemorySpace()
         assertNull(repository.getExploredCells().value)
+    }
+
+    @Test
+    fun `GIVEN only A star is implemented THEN it is the default and no other one can be set`() {
+        assertEquals(setOf(PathAlgorithm.A_STAR), repository.getAlgorithms())
+        assertEquals(PathAlgorithm.A_STAR, repository.getAlgorithm())
+
+        assertThrows(IllegalArgumentException::class.java) { repository.setAlgorithm(PathAlgorithm.D_STAR_LITE) }
+
+        assertEquals(PathAlgorithm.A_STAR, repository.getAlgorithm())
+    }
+
+    @Test
+    fun `GIVEN two algorithms THEN the set one searches, also after the map is cleared`() = runBlocking {
+        val fakes = PathAlgorithm.entries.associateWith { FakePathFactory() }
+        val repository = PathRepositoryImpl(PathFactories(fakes))
+        val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
+        fun searches() = fakes.values.map { it.searches }
+
+        repository.getPath(start, Point(5, 0)) { true }
+        assertEquals(listOf(1, 0), searches())
+
+        repository.setAlgorithm(PathAlgorithm.D_STAR_LITE)
+        repository.getPath(start, Point(5, 0)) { true }
+        repository.clearMemorySpace()
+        repository.getPath(start, Point(5, 0)) { true }
+        assertEquals(listOf(1, 2), searches())
+    }
+
+    @Test
+    fun `GIVEN another algorithm is set during a search THEN the cells of the old one are not shown`() = runBlocking {
+        lateinit var repository: PathRepository
+        val old = FakePathFactory { repository.setAlgorithm(PathAlgorithm.D_STAR_LITE) }
+        val factories = mapOf(PathAlgorithm.A_STAR to old, PathAlgorithm.D_STAR_LITE to FakePathFactory())
+        repository = PathRepositoryImpl(PathFactories(factories))
+        val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
+
+        repository.getPath(start, Point(5, 0)) { true }
+        assertNull(repository.getExploredCells().value)
+
+        repository.getPath(start, Point(5, 0)) { true }
+        assertEquals(listOf(Point(0, 0), Point(5, 0)), repository.getExploredCells().value!!.centres)
     }
 
     @Test
