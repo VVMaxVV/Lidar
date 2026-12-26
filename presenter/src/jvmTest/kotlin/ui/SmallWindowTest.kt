@@ -2,6 +2,9 @@ package ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,11 +38,13 @@ internal class SmallWindowTest {
         "Map" to "Clear trajectory",
     )
 
+    // What is inside the frame of the window on 1366x768 at 150%
+    private var height by mutableStateOf(425.dp)
+
     @Before
     fun setUp() {
         rule.setContent {
-            // What is inside the frame of the window on 1366x768 at 150%
-            Box(Modifier.requiredSize(895.dp, 425.dp)) { app.window.start() }
+            Box(Modifier.requiredSize(895.dp, height)) { app.window.start() }
         }
         app.waitABit()
     }
@@ -57,7 +62,9 @@ internal class SmallWindowTest {
     }
 
     @Test
-    fun `the theme button is there without scrolling on a very small screen`() {
+    fun `the theme button is there without scrolling when the rail does not fit`() {
+        height = 200.dp
+        rule.waitForIdle()
         val button = rule.onNodeWithContentDescription("Switch light or dark theme").assertIsDisplayed()
 
         val bottom = button.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
