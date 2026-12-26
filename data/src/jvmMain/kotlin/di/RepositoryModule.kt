@@ -15,6 +15,8 @@ import repository.ObstaclesRepository
 import repository.ObstaclesRepositoryImpl
 import repository.PathRepository
 import repository.PathRepositoryImpl
+import repository.PlannedPathRepository
+import repository.PlannedPathRepositoryImpl
 import repository.TrajectoryRepository
 import repository.TrajectoryRepositoryImpl
 
@@ -25,5 +27,6 @@ internal fun repositoryModule() = module {
     singleOf(::LocationRepositoryImpl) bind LocationRepository::class
     singleOf(::ObstaclesRepositoryImpl) bind ObstaclesRepository::class
     singleOf(::PathRepositoryImpl) bind PathRepository::class
+    singleOf(::PlannedPathRepositoryImpl) bind PlannedPathRepository::class
     singleOf(::TrajectoryRepositoryImpl) bind TrajectoryRepository::class
 }

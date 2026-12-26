@@ -18,6 +18,7 @@ import org.koin.dsl.module
 import repository.CurrentPositionRepository
 import repository.GoalPointRepository
 import repository.PathRepository
+import repository.PlannedPathRepository
 import repository.TrajectoryRepository
 
 /** A location switch with the real repositories, only the known obstacles are recorded. */
@@ -42,6 +43,7 @@ internal class SetSampleLocationTest {
         koin.get<SetCurrentPositionUseCase>().execute(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
         koin.get<SetGoalPointUseCase>().execute(Point(0, 5))
         koin.get<TrajectoryRepository>().addPoint(Point(0, 4))
+        koin.get<PlannedPathRepository>().setPath(listOf(Point(0, 5)))
         val start = Position(Point(100, 100), TiltAngle.ofDegrees(180.0))
         val wall = Line(Point(80, 90), Point(120, 90))
 
@@ -49,6 +51,7 @@ internal class SetSampleLocationTest {
 
         assertNull(koin.get<GoalPointRepository>().getGoalPoint().value)
         assertTrue(koin.get<TrajectoryRepository>().getTrajectory().value.isEmpty())
+        assertTrue(koin.get<PlannedPathRepository>().getPath().value.isEmpty())
         assertEquals(start, koin.get<CurrentPositionRepository>().getCurrentPosition().value)
         // Every ray of the new position hits the only wall, nothing else is known.
         assertEquals(8, known.size)

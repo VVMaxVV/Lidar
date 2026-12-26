@@ -227,4 +227,36 @@ internal class MoveToGoalTest {
 
         assertReached(Point(0, 12))
     }
+
+    @Test
+    fun `GIVEN drive around walls THEN the planned path always leads to the goal and is gone there`() = simulator.run {
+        simulator.start(THIRD, Point(0, 0))
+        val goal = Point(-15, 0)
+
+        assertReached(goal)
+
+        val paths = simulator.plannedPaths
+        assertTrue("$paths", paths.all { it.last() == goal })
+        assertTrue("$paths", paths.any { it.size > 1 } && paths.last() == listOf(goal))
+        // It changes only with a new plan or a passed point, not with every step
+        assertTrue("${paths.size} of ${simulator.steps.size}", paths.size < simulator.steps.size / 3)
+        assertEquals(emptyList<Point>(), simulator.plannedPath)
+    }
+
+    @Test
+    fun `GIVEN goal changed on the way THEN the planned path leads to the new one until the drive is cancelled`() =
+        simulator.run {
+            simulator.start(FIRST, Point(0, 0))
+            val drive = launch { simulator.drive(Point(0, 15)) }
+            delay(500.milliseconds)
+            assertEquals(listOf(Point(0, 15)), simulator.plannedPath)
+
+            simulator.setGoal(Point(0, -8))
+            delay(500.milliseconds)
+            assertEquals(Point(0, -8), simulator.plannedPath.last())
+            drive.cancel()
+            drive.join()
+
+            assertEquals(emptyList<Point>(), simulator.plannedPath)
+        }
 }
