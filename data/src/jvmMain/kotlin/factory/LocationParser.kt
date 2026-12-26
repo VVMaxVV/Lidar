@@ -22,7 +22,7 @@ internal fun meaningfulLines(text: String): List<Pair<Int, String>> = text.remov
 /**
  * Reads a location file. Every line is `key: value`, a `#` starts a comment:
  * ```
- * name: a room          # shown on the button, once
+ * name: a room          # shown on the card, once
  * start: 0 0 90         # x, y and optionally the heading in degrees counterclockwise from the Y axis, once
  * wall: -10 20 10 20    # x and y of both ends, at least once
  * ```
