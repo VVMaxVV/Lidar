@@ -11,8 +11,11 @@ import exception.RobotStuckException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withContext
@@ -171,6 +174,35 @@ internal class SimulatorViewModelTest {
 
         val state = awaitState(viewModel) { it.goal != null && it.movement == Movement.STOPPED }
         assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun `GIVEN a drive THEN the explored cells are collected only while somebody follows them`() {
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        awaitState { it.plannedPath.isNotEmpty() }
+        assertTrue(viewModel.exploredCells.value.isEmpty())
+
+        val follower = CoroutineScope(StandardTestDispatcher(scheduler))
+        follower.launch { viewModel.exploredCells.collect {} }
+        awaitState { viewModel.exploredCells.value.contains(Point(0, 15)) }
+
+        viewModel.toggleMoveToGoal()
+        awaitState { viewModel.exploredCells.value.isEmpty() }
+        viewModel.toggleMoveToGoal()
+        awaitState { viewModel.exploredCells.value.isNotEmpty() }
+        follower.cancel()
+        awaitState { viewModel.exploredCells.value.isEmpty() }
+    }
+
+    @Test
+    fun `GIVEN the settings of the map THEN the state has them`() {
+        awaitState { it.isPlannedPathVisible && !it.areExploredCellsVisible && it.algorithm == PathAlgorithm.A_STAR }
+
+        viewModel.showPlannedPath(false)
+        viewModel.showExploredCells(true)
+
+        awaitState { !it.isPlannedPathVisible && it.areExploredCellsVisible }
     }
 
     @Test

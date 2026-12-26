@@ -21,11 +21,14 @@ Run these commands from the root of the repository:
 
 ## Controls
 
-The buttons on the left open and close three panels:
+The buttons on the left open and close four panels:
 
 - Drive: the goal and the manual control.
   - Set goal: set the goal from the X and Y fields. Enter in a field does the same.
   - The six buttons move and turn the robot while they are held. A short click moves it a little.
+- Path: the algorithm that looks for the path, A* is the only one now. While the autopilot drives, its card shows
+  the length of the rest of the path and how many cells the last search has looked at.
+  - Planned path, Explored cells: show or hide them on the map.
 - Lidar: the field of view, the number of sectors and the ranges of the lidar. Set config applies them.
 - Map: Set `<name>` location loads one of the sample locations.
   Show trajectory, Hide trajectory and Clear trajectory control the way behind the robot (a blue line).
@@ -37,7 +40,7 @@ The rest of the window:
 - Left and right arrows: turn the robot. The keys do not work while you are typing in a text field.
 - Go to goal: the autopilot drives the robot to the goal. Press Stop to stop it.
   While it drives, the map shows the planned path as a dashed orange line, even if the trajectory is hidden,
-  and the bottom line shows how long the rest of the path is.
+  unless Planned path is switched off. The bottom line shows how long the rest of the path is.
 - Both, Map, Sensor: choose what to see. Hide menu gives all the room to it.
 - The half-filled circle at the bottom left switches between the light and the dark theme.
 

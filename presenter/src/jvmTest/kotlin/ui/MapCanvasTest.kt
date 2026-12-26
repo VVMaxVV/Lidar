@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
@@ -36,9 +37,9 @@ internal class MapCanvasTest {
         location = room(25),
     )
 
-    private fun colorsOf(state: SimulatorState, vararg points: Point): List<Color> {
+    private fun colorsOf(state: SimulatorState, vararg points: Point, cells: List<Point> = emptyList()): List<Color> {
         val scene = ImageComposeScene(SIZE, SIZE, Density(1f)) {
-            Box(Modifier.background(colors.surface)) { MapCanvas(state, Modifier.fillMaxSize()) }
+            Box(Modifier.background(colors.surface)) { MapCanvas(state, Modifier.fillMaxSize(), cells) }
         }
         try {
             val pixels = scene.render().use { it.toComposeImageBitmap().toPixelMap() }
@@ -70,6 +71,26 @@ internal class MapCanvasTest {
         assertTrue(isPlanShown(state))
         assertTrue(isPlanShown(hidden))
         assertEquals(listOf(colors.surface), colorsOf(hidden, Point(-11.0, 0.5)))
+    }
+
+    @Test
+    fun `the planned path can be hidden`() = assertFalse(isPlanShown(state.copy(isPlannedPathVisible = false)))
+
+    @Test
+    fun `the explored cells are shown under the walls when they are switched on`() {
+        // Between the lines of the grid, another cell further and a wall
+        val points = arrayOf(Point(-12, 12), Point(-12, 7), Point(25, 12))
+        val cells = listOf(Point(-12, 12), Point(25, 12))
+        val shown = state.copy(areExploredCellsVisible = true)
+
+        assertEquals(listOf(colors.surface, colors.surface, colors.ink), colorsOf(state, *points, cells = cells))
+        val (cell, free, wall) = colorsOf(shown, *points, cells = cells)
+
+        assertEquals(listOf(colors.surface, colors.ink), listOf(free, wall))
+        val expected = colors.muted.copy(alpha = 0.2f).compositeOver(colors.surface)
+        listOf(cell.red - expected.red, cell.green - expected.green, cell.blue - expected.blue).forEach {
+            assertEquals(0f, it, 0.01f)
+        }
     }
 
     @Test

@@ -10,6 +10,7 @@ import ui.theme.LidarIcons
 /** The panels that the rail opens. */
 internal enum class Panel(val title: String, val icon: ImageVector) {
     DRIVE("Drive", LidarIcons.Drive),
+    PATH("Path", LidarIcons.Path),
     LIDAR("Lidar", LidarIcons.Lidar),
     MAP("Map", LidarIcons.Map),
 }

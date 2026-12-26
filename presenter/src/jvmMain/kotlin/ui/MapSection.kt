@@ -35,7 +35,12 @@ import viewModel.SimulatorState
 
 /** The map with its caption. A click on it sets the goal and gives it the keys. */
 @Composable
-internal fun MapSection(state: SimulatorState, onPickGoal: (Point) -> Unit, modifier: Modifier = Modifier) {
+internal fun MapSection(
+    state: SimulatorState,
+    exploredCells: List<Point>,
+    onPickGoal: (Point) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val interactions = remember { MutableInteractionSource() }
     val focus = remember { FocusRequester() }
     val scales = rememberMapScales(state.location?.walls.orEmpty())
@@ -62,6 +67,7 @@ internal fun MapSection(state: SimulatorState, onPickGoal: (Point) -> Unit, modi
                     role = Role.Image
                     contentDescription = "Location from above with the robot, its trajectory and the goal"
                 },
+            exploredCells,
             scales,
         )
         SectionCaption("Map", state.location?.name.orEmpty())

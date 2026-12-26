@@ -43,6 +43,7 @@ internal object LidarTheme {
     val strong = body.copy(fontWeight = FontWeight.SemiBold)
     val title = strong.copy(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.01).em)
     val hint = body.copy(fontSize = 13.sp)
+    val hintMedium = hint.copy(fontWeight = FontWeight.Medium)
     val small = body.copy(fontSize = 12.sp, lineHeight = 16.sp)
     val smallMedium = small.copy(fontWeight = FontWeight.Medium)
 }

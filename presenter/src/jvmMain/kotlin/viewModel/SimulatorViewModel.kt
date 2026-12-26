@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -31,6 +32,7 @@ import model.sealedClass.Movements
 import useCase.ClearTrajectoryUseCase
 import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
+import useCase.GetExploredCellsUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
 import useCase.GetPlannedPathUseCase
@@ -48,6 +50,9 @@ import util.consts.DefaultValues
 private data class UiSettings(
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
+    val isPlannedPathVisible: Boolean = true,
+    val areExploredCellsVisible: Boolean = false,
+    val algorithm: PathAlgorithm = PathAlgorithm.A_STAR,
     val movement: Movement = Movement.STOPPED,
     val location: Location,
 )
@@ -83,6 +88,7 @@ internal class SimulatorViewModel(
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
     getPlannedPathUseCase: GetPlannedPathUseCase,
+    getExploredCellsUseCase: GetExploredCellsUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
     /** The locations that can be selected, the first one is selected at start. */
@@ -146,11 +152,25 @@ internal class SimulatorViewModel(
             detections = scan.detections,
             view = scan.view,
             isTrajectoryVisible = ui.isTrajectoryVisible,
+            isPlannedPathVisible = ui.isPlannedPathVisible,
+            areExploredCellsVisible = ui.areExploredCellsVisible,
+            algorithm = ui.algorithm,
             movement = ui.movement,
         )
     }
         .catch { showError("The picture is frozen, restart the app", it) }
         .stateIn(scope, SharingStarted.Eagerly, SimulatorState())
+
+    /**
+     * The cells that the search of the present path has looked at, empty while the autopilot does not drive.
+     * They are not in [state], because they are collected only while somebody follows this flow.
+     */
+    val exploredCells: StateFlow<List<Point>> = combine(
+        getExploredCellsUseCase.execute(),
+        settings.map { it.movement }.distinctUntilChanged(),
+    ) { cells, movement -> cells?.takeIf { movement == Movement.MOVING }?.centres.orEmpty() }
+        .flowOn(dispatcher)
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
 
     init {
         // The same values the parameters panel starts with.
@@ -261,6 +281,12 @@ internal class SimulatorViewModel(
     }
 
     fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
+
+    fun selectAlgorithm(algorithm: PathAlgorithm) = settings.update { it.copy(algorithm = algorithm) }
+
+    fun showPlannedPath(isVisible: Boolean) = settings.update { it.copy(isPlannedPathVisible = isVisible) }
+
+    fun showExploredCells(isVisible: Boolean) = settings.update { it.copy(areExploredCellsVisible = isVisible) }
 
     fun clearTrajectory() {
         scope.launch { clearTrajectoryUseCase.execute() }

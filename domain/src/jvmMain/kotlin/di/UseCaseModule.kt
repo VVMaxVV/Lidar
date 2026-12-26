@@ -13,6 +13,7 @@ import service.Steering
 import useCase.ClearTrajectoryUseCase
 import useCase.DriveUseCase
 import useCase.GetCurrentPositionUseCase
+import useCase.GetExploredCellsUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
 import useCase.GetPathUseCase
@@ -31,6 +32,7 @@ import useCase.SetupLidarConfigurationUseCase
 import useCase.impl.ClearTrajectoryUseCaseImpl
 import useCase.impl.DriveUseCaseImpl
 import useCase.impl.GetCurrentPositionUseCaseImpl
+import useCase.impl.GetExploredCellsUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
 import useCase.impl.GetLocationsUseCaseImpl
@@ -72,6 +74,7 @@ internal fun useCaseModule() = module {
     singleOf(::MoveToGoalUseCaseImpl) bind MoveToGoalUseCase::class
     singleOf(::GetTrajectoryUseCaseImpl) bind GetTrajectoryUseCase::class
     singleOf(::GetPlannedPathUseCaseImpl) bind GetPlannedPathUseCase::class
+    singleOf(::GetExploredCellsUseCaseImpl) bind GetExploredCellsUseCase::class
     singleOf(::ClearTrajectoryUseCaseImpl) bind ClearTrajectoryUseCase::class
     singleOf(::GetLocationsUseCaseImpl) bind GetLocationsUseCase::class
     singleOf(::SetSampleLocationUseCaseImpl) bind SetSampleLocationUseCase::class

@@ -27,6 +27,11 @@ internal data class SimulatorState(
     /** What the sensor view shows: the lidar configuration with the visible range. */
     val view: LidarConfiguration? = null,
     val isTrajectoryVisible: Boolean = true,
+    /** Whether the map shows [plannedPath]. */
+    val isPlannedPathVisible: Boolean = true,
+    /** Whether the map shows what the path search has looked at. */
+    val areExploredCellsVisible: Boolean = false,
+    val algorithm: PathAlgorithm = PathAlgorithm.A_STAR,
     val movement: Movement = Movement.STOPPED,
 )
 

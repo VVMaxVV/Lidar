@@ -11,6 +11,11 @@ import androidx.compose.ui.unit.dp
 /** The outline icons of the design. An icon takes the color of its tint. */
 internal object LidarIcons {
     val Drive = icon("Drive", 20, "M10 2.5 16 17l-6-3.2L4 17z", StrokeCap.Butt)
+    val Path = icon(
+        "Path",
+        20,
+        "M2.5 15.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13.5 4.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6.5 15.5H10v-11h3.5",
+    )
     val Lidar = icon(
         "Lidar",
         20,

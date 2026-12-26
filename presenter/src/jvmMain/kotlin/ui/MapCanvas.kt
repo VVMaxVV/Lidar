@@ -18,6 +18,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import model.Line
+import model.Point
 import model.Position
 import model.Ray
 import ui.theme.LidarColors
@@ -27,6 +28,7 @@ import viewModel.SimulatorState
 
 internal const val SEEN_ALPHA = 0.09f
 internal const val RAY_ALPHA = 0.3f
+private const val CELL_ALPHA = 0.2f
 
 /** The size of a unit for the markers: in a large location they are bigger than in reality. */
 private val MIN_MARKER_UNIT = 6.dp
@@ -47,16 +49,21 @@ internal fun rememberMapScales(walls: List<Line>): MapScales {
 internal fun MapCanvas(
     state: SimulatorState,
     modifier: Modifier = Modifier,
+    exploredCells: List<Point> = emptyList(),
     scales: MapScales = rememberMapScales(state.location?.walls.orEmpty()),
 ) {
     val colors = LidarTheme.colors
     val trajectory = remember { WayPath() }
+    val cells = remember { CellsPath() }
     Canvas(modifier.clipToBounds()) {
         val scale = scales.at(size)
         val viewport = scale.viewport
         val robot = state.position?.currentCoordinates?.let(viewport::toScreen)
 
         drawPath(scale.grid, colors.grid, style = Stroke(1.dp.toPx()))
+        if (state.areExploredCellsVisible && exploredCells.isNotEmpty()) {
+            drawPath(cells.get(exploredCells, viewport), colors.muted, CELL_ALPHA)
+        }
         drawScan(state.worldRays, viewport, colors)
         if (state.isTrajectoryVisible && state.trajectory.isNotEmpty()) {
             val width = 2.5.dp.toPx()
@@ -72,7 +79,9 @@ internal fun MapCanvas(
             drawLine(colors.ink, from, viewport.toScreen(it.endPoint), 3.dp.toPx(), StrokeCap.Square)
         }
         // Shown even if the trajectory is hidden: it is there only while the autopilot drives.
-        if (state.plannedPath.isNotEmpty()) drawPlan(state.plannedPath.map(viewport::toScreen), robot, colors)
+        if (state.isPlannedPathVisible && state.plannedPath.isNotEmpty()) {
+            drawPlan(state.plannedPath.map(viewport::toScreen), robot, colors)
+        }
 
         val markerUnit = viewport.scale.coerceIn(MIN_MARKER_UNIT.toPx(), MAX_MARKER_UNIT.toPx())
         state.goal?.let { drawGoal(viewport.toScreen(it), markerUnit, colors) }

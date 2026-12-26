@@ -1,8 +1,10 @@
 package factory
 
+import model.ExploredCells
 import model.GridSpace
 import model.Point
 import model.TiltAngle
+import java.util.BitSet
 import java.util.PriorityQueue
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -43,16 +45,18 @@ internal class PathFactory {
     }
 
     /**
-     * Points from [start] to [goal] inclusive, or an empty list if the goal cannot be reached.
+     * Looks for the cheapest path from [start] to [goal].
      *
      * @param heading where the robot looks at the start
      */
-    fun get(start: Point, goal: Point, space: GridSpace, heading: TiltAngle): List<Point> {
+    fun search(start: Point, goal: Point, space: GridSpace, heading: TiltAngle): PathSearch {
         val startX = start.x.toInt()
         val startY = start.y.toInt()
         val goalX = goal.x.toInt()
         val goalY = goal.y.toInt()
-        if (!space.contains(startX, startY) || !space.isFree(goalX, goalY)) return emptyList()
+        if (!space.contains(startX, startY) || !space.isFree(goalX, goalY)) {
+            return PathSearch(emptyList(), ExploredCells { emptyList() })
+        }
 
         val height = space.height
         require(space.width.toLong() * height <= MAX_CELLS) { "Grid is too large to pack a cell into a queue entry" }
@@ -79,6 +83,9 @@ internal class PathFactory {
             )
         }
 
+        fun finish(path: List<Point>) =
+            PathSearch(path, ExploredCells { getExplored(cost, open, height, goalX, goalY) })
+
         for (direction in 0 until HEADINGS) visit(startX, startY, direction, turnCost(heading, direction), NO_PARENT)
         while (open.isNotEmpty()) {
             val entry = open.poll()
@@ -86,7 +93,7 @@ internal class PathFactory {
             val direction = state % HEADINGS
             val x = state / HEADINGS / height
             val y = state / HEADINGS % height
-            if (x == goalX && y == goalY) return buildPath(state, parent, height)
+            if (x == goalX && y == goalY) return finish(buildPath(state, parent, height))
 
             // A cheaper way to this state was queued later, and this entry is out of date.
             val total = (entry ushr LEFT_BITS + STATE_BITS).toInt()
@@ -100,7 +107,24 @@ internal class PathFactory {
                 visit(nextX, nextY, next, nextCost, direction.toByte())
             }
         }
-        return emptyList()
+        return finish(emptyList())
+    }
+
+    /** The search has looked at every state it has queued, except for those that still wait in [open]. */
+    private fun getExplored(cost: IntArray, open: Iterable<Long>, height: Int, goalX: Int, goalY: Int): List<Point> {
+        val waiting = BitSet()
+        open.forEach { entry ->
+            val state = (entry and STATE_MASK).toInt()
+            val cell = state / HEADINGS
+            val left = estimate(goalX - cell / height, goalY - cell % height, state % HEADINGS)
+            // With another total it is out of date: the state has been left through a cheaper entry.
+            if ((entry ushr LEFT_BITS + STATE_BITS).toInt() == cost[state] + left) waiting.set(state)
+        }
+        return (0 until cost.size / HEADINGS)
+            .filter { cell ->
+                (cell * HEADINGS until (cell + 1) * HEADINGS).any { cost[it] != NOT_VISITED && !waiting[it] }
+            }
+            .map { Point(it / height, it % height) }
     }
 
     /** Never more than the real cost, so the first path found is the best one. */

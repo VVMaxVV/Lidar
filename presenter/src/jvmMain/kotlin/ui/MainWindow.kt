@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import model.Point
 import ui.theme.DarkColors
 import ui.theme.LidarTheme
 import ui.theme.LightColors
@@ -32,10 +33,11 @@ import viewModel.SimulatorViewModel
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {
     @Composable
     fun start() {
-        // The only subscriptions to the view model.
+        // The only subscriptions to the view model, with the one in exploredCells.
         val state by viewModel.state.collectAsState()
         val message by viewModel.message.collectAsState()
         val layout = remember { WindowLayout() }
+        val exploredCells = exploredCells(layout, state.areExploredCellsVisible)
         val goal = remember { GoalInput(viewModel) }
         LaunchedEffect(state.goal) { goal.follow(state.goal) }
         val focus = remember { FocusRequester() }
@@ -58,17 +60,18 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                         .focusRequester(focus)
                         .focusable(),
                 ) {
-                    Menu(layout, goal, keys, state.isTrajectoryVisible)
+                    Menu(layout, goal, keys, state, exploredCells.size)
                     Column(Modifier.weight(1f)) {
                         Header(layout)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                            Views(layout.view, state, goal, takeFocus)
+                            Views(layout.view, state, exploredCells, goal, takeFocus)
                             Toast(message)
                         }
                         Footer(
                             state.position,
                             state.goal,
                             state.plannedPath,
+                            state.algorithm,
                             state.movement,
                             viewModel::toggleMoveToGoal,
                         )
@@ -78,9 +81,23 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         }
     }
 
+    /** Follows the cells only while they are drawn or counted: nobody collects them for nothing. */
+    @Composable
+    private fun exploredCells(layout: WindowLayout, areVisible: Boolean): List<Point> {
+        val areDrawn = areVisible && layout.view.hasMap
+        val areCounted = layout.isMenuShown && layout.panel == Panel.PATH
+        return if (areDrawn || areCounted) viewModel.exploredCells.collectAsState().value else emptyList()
+    }
+
     /** The rail and the open panel. */
     @Composable
-    private fun Menu(layout: WindowLayout, goal: GoalInput, keys: DrivingKeys, isTrajectoryVisible: Boolean) {
+    private fun Menu(
+        layout: WindowLayout,
+        goal: GoalInput,
+        keys: DrivingKeys,
+        state: SimulatorState,
+        exploredCells: Int,
+    ) {
         // Keeps what is typed in a panel while another one or none is open
         val panels = rememberSaveableStateHolder()
         if (!layout.isMenuShown) return
@@ -90,18 +107,25 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
             SidePanel(panel.title, layout::hidePanel) {
                 when (panel) {
                     Panel.DRIVE -> DrivePanel(goal, viewModel, keys)
+                    Panel.PATH -> PathPanel(state, exploredCells, viewModel)
                     Panel.LIDAR -> LidarParametersPanel(viewModel, keys::typingIn)
-                    Panel.MAP -> MapPanel(isTrajectoryVisible, viewModel)
+                    Panel.MAP -> MapPanel(state.isTrajectoryVisible, viewModel)
                 }
             }
         }
     }
 
     @Composable
-    private fun Views(view: ViewMode, state: SimulatorState, goal: GoalInput, takeFocus: () -> Unit) {
+    private fun Views(
+        view: ViewMode,
+        state: SimulatorState,
+        exploredCells: List<Point>,
+        goal: GoalInput,
+        takeFocus: () -> Unit,
+    ) {
         Row(Modifier.fillMaxSize()) {
             if (view.hasMap) {
-                MapSection(state, goal::pick, Modifier.weight(1f).fillMaxHeight())
+                MapSection(state, exploredCells, goal::pick, Modifier.weight(1f).fillMaxHeight())
             }
             if (view.hasSensor) {
                 val border = if (view.hasMap) Modifier.edgeLine(Edge.START, LidarTheme.colors.line) else Modifier

@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import viewModel.Movement
+import viewModel.PathAlgorithm
 
 internal class FooterTest {
     @get:Rule
@@ -18,17 +19,17 @@ internal class FooterTest {
 
     @Test
     fun `GIVEN a planned path THEN its length is counted from the robot`() =
-        assertEquals("A*, 9 m", pathText(position, listOf(Point(4, 5), Point(4.0, 1.4))))
+        assertEquals("A*, 9 m", pathText(PathAlgorithm.A_STAR, position, listOf(Point(4, 5), Point(4.0, 1.4))))
 
     @Test
     fun `GIVEN no planned path or no robot THEN there is no length`() {
-        assertEquals("—", pathText(position, emptyList()))
-        assertEquals("—", pathText(null, listOf(Point(4, 5))))
+        assertEquals("—", pathText(PathAlgorithm.A_STAR, position, emptyList()))
+        assertEquals("—", pathText(PathAlgorithm.A_STAR, null, listOf(Point(4, 5))))
     }
 
     @Test
     fun `GIVEN a robot without a goal THEN its place and the clockwise angle are shown`() {
-        rule.setContent { Footer(position, null, emptyList(), Movement.STOPPED) {} }
+        rule.setContent { Footer(position, null, emptyList(), PathAlgorithm.A_STAR, Movement.STOPPED) {} }
 
         listOf("270°", "Not set", "—", "Go to goal").forEach {
             rule.onNodeWithText(it, useUnmergedTree = true).assertExists()
