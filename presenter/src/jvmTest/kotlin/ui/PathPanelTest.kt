@@ -2,12 +2,17 @@ package ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -18,10 +23,15 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.toSize
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -35,7 +45,6 @@ import ui.Pixels.Companion.isNear
 import ui.theme.DarkColors
 import ui.theme.LidarColors
 import ui.theme.LightColors
-import viewModel.PathAlgorithm
 import viewModel.SimulatorState
 
 private const val NO_RESULT = "Shown during a drive"
@@ -69,7 +78,7 @@ internal class PathPanelTest {
 
     private fun map() = Pixels(rule.onNodeWithTag("map").captureToImage())
 
-    private fun card() = rule.onNode(hasRole(Role.RadioButton))
+    private fun card(title: String = "A*") = rule.onNode(hasText(title) and hasRole(Role.RadioButton))
 
     private fun cardTexts() =
         card().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
@@ -83,11 +92,26 @@ internal class PathPanelTest {
     }
 
     @Test
-    fun `GIVEN the panel THEN A star is the only algorithm and it is chosen`() {
+    fun `GIVEN the panel THEN every algorithm has a card and A star is chosen`() {
         rule.onAllNodes(hasRole(Role.RadioButton)).assertCountEquals(PathAlgorithm.entries.size)
-        card().assertIsSelected().assertTextContains("A*").performClick()
+        card().assertIsEnabled().assertIsSelected().assertTextContains("A*").performClick()
 
         card().assertIsSelected()
+        assertEquals(PathAlgorithm.A_STAR, app.state.algorithm)
+    }
+
+    @Test
+    fun `GIVEN an algorithm that is not ready THEN neither the mouse nor the keyboard can choose it`() {
+        val notReady = card("D* Lite").assertIsNotEnabled().assertIsNotSelected().assertTextContains("Not ready yet")
+
+        notReady.performClick()
+        app.waitABit()
+        notReady.assertIsNotSelected()
+
+        // The next stop after A* is behind the card
+        card().requestFocus()
+        rule.onRoot().performKeyInput { pressKey(Key.Tab) }
+        switch("Planned path").assertIsFocused()
         assertEquals(PathAlgorithm.A_STAR, app.state.algorithm)
     }
 

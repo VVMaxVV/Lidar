@@ -15,11 +15,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import ui.theme.LidarTheme
 import viewModel.Movement
-import viewModel.PathAlgorithm
 import kotlin.math.roundToInt
 
 private const val NOTHING = "—"

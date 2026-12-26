@@ -20,8 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import model.PathAlgorithm
 import ui.theme.LidarTheme
-import viewModel.PathAlgorithm
 import viewModel.SimulatorState
 import viewModel.SimulatorViewModel
 
@@ -32,8 +32,9 @@ internal fun PathPanel(state: SimulatorState, exploredCells: Int, viewModel: Sim
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PathAlgorithm.entries.forEach { algorithm ->
                 val isSelected = algorithm == state.algorithm
+                val isReady = algorithm in viewModel.algorithms
                 val result = if (isSelected) resultText(state, exploredCells) else null
-                AlgorithmCard(algorithm, isSelected, result) { viewModel.selectAlgorithm(algorithm) }
+                AlgorithmCard(algorithm, isSelected, isReady, result) { viewModel.selectAlgorithm(algorithm) }
             }
         }
     }
@@ -52,7 +53,13 @@ internal fun resultText(state: SimulatorState, exploredCells: Int): String? {
 }
 
 @Composable
-private fun AlgorithmCard(algorithm: PathAlgorithm, isSelected: Boolean, result: String?, onSelect: () -> Unit) {
+private fun AlgorithmCard(
+    algorithm: PathAlgorithm,
+    isSelected: Boolean,
+    isReady: Boolean,
+    result: String?,
+    onSelect: () -> Unit,
+) {
     val colors = LidarTheme.colors
     val interactions = remember { MutableInteractionSource() }
     Row(
@@ -60,28 +67,41 @@ private fun AlgorithmCard(algorithm: PathAlgorithm, isSelected: Boolean, result:
             .fillMaxWidth()
             .buttonLook(
                 interactions,
-                background = if (isSelected) colors.soft else colors.surface,
+                background = when {
+                    !isReady -> colors.background
+                    isSelected -> colors.soft
+                    else -> colors.surface
+                },
                 border = if (isSelected) colors.accent else colors.line,
             )
-            .selectable(isSelected, interactions, indication = null, role = Role.RadioButton, onClick = onSelect)
+            .selectable(isSelected, interactions, null, enabled = isReady, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RadioMark(isSelected, Modifier.padding(top = 2.dp))
+        RadioMark(isSelected, isReady, Modifier.padding(top = 2.dp))
         Column {
-            Text(algorithm.title, style = LidarTheme.strong)
+            Text(algorithm.title, color = if (isReady) colors.ink else colors.muted, style = LidarTheme.strong)
             Hint(algorithm.about)
             Box(Modifier.padding(top = 4.dp)) {
-                // The robot plans only while it drives
-                if (result == null) Hint("Shown during a drive") else Text(result, style = LidarTheme.hintMedium)
+                when {
+                    !isReady -> Text("Not ready yet", color = colors.muted, style = LidarTheme.hintMedium)
+                    // The robot plans only while it drives
+                    result == null -> Hint("Shown during a drive")
+                    else -> Text(result, style = LidarTheme.hintMedium)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RadioMark(isSelected: Boolean, modifier: Modifier) {
-    val color = if (isSelected) LidarTheme.colors.accent else LidarTheme.colors.muted
+private fun RadioMark(isSelected: Boolean, isReady: Boolean, modifier: Modifier) {
+    val colors = LidarTheme.colors
+    val color = when {
+        !isReady -> colors.line
+        isSelected -> colors.accent
+        else -> colors.muted
+    }
     Box(modifier.size(16.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
         if (isSelected) Box(Modifier.size(8.dp).background(color, CircleShape))
     }

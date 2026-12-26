@@ -16,6 +16,7 @@ import useCase.GetCurrentPositionUseCase
 import useCase.GetExploredCellsUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
+import useCase.GetPathAlgorithmsUseCase
 import useCase.GetPathUseCase
 import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
@@ -27,6 +28,7 @@ import useCase.MoveUseCase
 import useCase.ScanUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
+import useCase.SetPathAlgorithmUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
 import useCase.impl.ClearTrajectoryUseCaseImpl
@@ -36,6 +38,7 @@ import useCase.impl.GetExploredCellsUseCaseImpl
 import useCase.impl.GetGoalPointUseCaseImpl
 import useCase.impl.GetLidarUiRaysUseCaseImpl
 import useCase.impl.GetLocationsUseCaseImpl
+import useCase.impl.GetPathAlgorithmsUseCaseImpl
 import useCase.impl.GetPathUseCaseImpl
 import useCase.impl.GetPlannedPathUseCaseImpl
 import useCase.impl.GetScanResultUseCaseImpl
@@ -46,6 +49,7 @@ import useCase.impl.MoveUseCaseImpl
 import useCase.impl.ScanUseCaseImpl
 import useCase.impl.SetCurrentPositionUseCaseImpl
 import useCase.impl.SetGoalPointUseCaseImpl
+import useCase.impl.SetPathAlgorithmUseCaseImpl
 import useCase.impl.SetSampleLocationUseCaseImpl
 import useCase.impl.SetupLidarConfigurationUseCaseImpl
 import kotlin.time.TimeSource
@@ -65,6 +69,8 @@ internal fun useCaseModule() = module {
     singleOf(::SetupLidarConfigurationUseCaseImpl) bind SetupLidarConfigurationUseCase::class
     singleOf(::SetCurrentPositionUseCaseImpl) bind SetCurrentPositionUseCase::class
     singleOf(::GetPathUseCaseImpl) bind GetPathUseCase::class
+    singleOf(::GetPathAlgorithmsUseCaseImpl) bind GetPathAlgorithmsUseCase::class
+    singleOf(::SetPathAlgorithmUseCaseImpl) bind SetPathAlgorithmUseCase::class
     singleOf(::GetCurrentPositionUseCaseImpl) bind GetCurrentPositionUseCase::class
     singleOf(::SetGoalPointUseCaseImpl) bind SetGoalPointUseCase::class
     singleOf(::GetGoalPointUseCaseImpl) bind GetGoalPointUseCase::class

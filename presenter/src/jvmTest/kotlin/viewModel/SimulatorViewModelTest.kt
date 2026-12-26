@@ -1,5 +1,6 @@
 package viewModel
 
+import AllAlgorithms
 import di.dataModule
 import di.domainModule
 import di.presenterModule
@@ -24,6 +25,7 @@ import model.LidarConfiguration
 import model.Line
 import model.Location
 import model.Motion
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Ray
@@ -38,6 +40,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import repository.LidarDataRepository
 import repository.LocationRepository
+import repository.PathRepository
 import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
@@ -294,6 +297,43 @@ internal class SimulatorViewModelTest {
         viewModel.showExploredCells(true)
 
         awaitState { !it.isPlannedPathVisible && it.areExploredCellsVisible }
+    }
+
+    @Test
+    fun `GIVEN an algorithm that is not implemented THEN it cannot be selected`() {
+        assertEquals(setOf(PathAlgorithm.A_STAR), viewModel.algorithms)
+        viewModel.setGoal("0", "15")
+
+        viewModel.selectAlgorithm(PathAlgorithm.D_STAR_LITE)
+        viewModel.toggleMoveToGoal()
+
+        awaitState { it.algorithm == PathAlgorithm.A_STAR && it.plannedPath.isNotEmpty() }
+        assertNull(viewModel.message.value)
+        viewModel.toggleMoveToGoal()
+    }
+
+    @Test
+    fun `GIVEN a drive WHEN another algorithm is selected THEN it goes on, and the choice stays after it`() {
+        val viewModel = viewModel { single<PathRepository> { AllAlgorithms(get()) } }
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        val before = awaitState(viewModel) { it.plannedPath.isNotEmpty() }.position!!.currentCoordinates
+
+        viewModel.selectAlgorithm(PathAlgorithm.D_STAR_LITE)
+
+        val isSelected = { state: SimulatorState -> state.algorithm == PathAlgorithm.D_STAR_LITE }
+        awaitState(viewModel) {
+            isSelected(it) &&
+                it.movement == Movement.MOVING &&
+                it.plannedPath.isNotEmpty() &&
+                it.position!!.currentCoordinates.getDistance(before) > 0.1
+        }
+        viewModel.setGoal("0", "10")
+        awaitState(viewModel) { isSelected(it) && it.movement == Movement.MOVING }
+        viewModel.toggleMoveToGoal()
+        awaitState(viewModel) { isSelected(it) && it.movement == Movement.STOPPED }
+        viewModel.setLocation(viewModel.locations.last())
+        awaitState(viewModel) { isSelected(it) && it.location == viewModel.locations.last() }
     }
 
     @Test

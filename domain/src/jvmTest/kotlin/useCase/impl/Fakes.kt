@@ -5,6 +5,7 @@ import model.ExploredCells
 import model.LidarConfiguration
 import model.Line
 import model.Location
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.ScanResult
@@ -83,6 +84,15 @@ internal class FakeWalls(private val walls: List<Line> = emptyList()) : Obstacle
 
 /** A map where nothing is ever remembered. */
 internal class EmptyMap : PathRepository {
+    private var algorithm = PathAlgorithm.DEFAULT
+    private var revision = 0
+    override fun getAlgorithms() = PathAlgorithm.entries.toSet()
+    override fun getAlgorithm() = algorithm
+    override fun setAlgorithm(algorithm: PathAlgorithm) {
+        this.algorithm = algorithm
+        revision++
+    }
+    override fun getAlgorithmRevision() = revision
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean) = listOf(goal)
     override fun getExploredCells() = MutableStateFlow<ExploredCells?>(null)
     override fun forgetSearch() = Unit

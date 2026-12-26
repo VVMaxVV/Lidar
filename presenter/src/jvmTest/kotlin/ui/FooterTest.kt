@@ -2,6 +2,7 @@ package ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -9,7 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import viewModel.Movement
-import viewModel.PathAlgorithm
 
 internal class FooterTest {
     @get:Rule

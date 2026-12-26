@@ -11,11 +11,11 @@ import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-internal class PathFactoryTest {
+internal class AStarPathFactoryTest {
     private val grid = Array(10) { BooleanArray(10) { true } }
 
     private fun search(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) =
-        PathFactory().search(Point(1.0, 5.0), goal, GridSpace(grid), TiltAngle.ofDegrees(heading))
+        AStarPathFactory().search(Point(1.0, 5.0), goal, GridSpace(grid), TiltAngle.ofDegrees(heading))
 
     private fun find(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) = search(goal, heading).path
 
@@ -119,7 +119,7 @@ internal class PathFactoryTest {
             val space = Array(20) { BooleanArray(topOfSecondWall + 9) { true } }
             (-6..3).forEach { space[4][it + 7] = false }
             (0..topOfSecondWall).forEach { space[8][it + 7] = false }
-            return PathFactory().search(Point(0, 7), Point(12, 9), GridSpace(space), TiltAngle.ofDegrees(0.0)).path
+            return AStarPathFactory().search(Point(0, 7), Point(12, 9), GridSpace(space), TiltAngle.ofDegrees(0.0)).path
         }
 
         // The 24 steps with only 4 turns, if the second wall is too long to go over it

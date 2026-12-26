@@ -27,6 +27,7 @@ import mapper.DistanceToCollisionMapper
 import model.LidarConfiguration
 import model.Line
 import model.Location
+import model.PathAlgorithm
 import model.Point
 import model.Ray
 import model.sealedClass.Movements
@@ -36,6 +37,7 @@ import useCase.GetCurrentPositionUseCase
 import useCase.GetExploredCellsUseCase
 import useCase.GetGoalPointUseCase
 import useCase.GetLocationsUseCase
+import useCase.GetPathAlgorithmsUseCase
 import useCase.GetPlannedPathUseCase
 import useCase.GetScanResultUseCase
 import useCase.GetTrajectoryUseCase
@@ -43,6 +45,7 @@ import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.SetCurrentPositionUseCase
 import useCase.SetGoalPointUseCase
+import useCase.SetPathAlgorithmUseCase
 import useCase.SetSampleLocationUseCase
 import useCase.SetupLidarConfigurationUseCase
 
@@ -51,7 +54,7 @@ private data class UiSettings(
     val isTrajectoryVisible: Boolean = true,
     val isPlannedPathVisible: Boolean = true,
     val areExploredCellsVisible: Boolean = false,
-    val algorithm: PathAlgorithm = PathAlgorithm.A_STAR,
+    val algorithm: PathAlgorithm = PathAlgorithm.DEFAULT,
     val movement: Movement = Movement.STOPPED,
     val location: Location,
 )
@@ -73,6 +76,7 @@ private data class Ways(val trajectory: List<Point>, val plannedPath: List<Point
 internal class SimulatorViewModel(
     private val setCurrentPositionUseCase: SetCurrentPositionUseCase,
     private val setGoalPointUseCase: SetGoalPointUseCase,
+    private val setPathAlgorithmUseCase: SetPathAlgorithmUseCase,
     private val setSampleLocationUseCase: SetSampleLocationUseCase,
     private val setupLidarConfigurationUseCase: SetupLidarConfigurationUseCase,
     private val driveUseCase: DriveUseCase,
@@ -86,12 +90,16 @@ internal class SimulatorViewModel(
     getLocationsUseCase: GetLocationsUseCase,
     getGoalPointUseCase: GetGoalPointUseCase,
     getTrajectoryUseCase: GetTrajectoryUseCase,
+    getPathAlgorithmsUseCase: GetPathAlgorithmsUseCase,
     getPlannedPathUseCase: GetPlannedPathUseCase,
     getExploredCellsUseCase: GetExploredCellsUseCase,
     getScanResultUseCase: GetScanResultUseCase,
 ) {
     /** The locations that can be selected, the first one is selected at start. */
     val locations: List<Location> = getLocationsUseCase.execute()
+
+    /** The algorithms that can be selected, the others are not implemented yet. */
+    val algorithms: Set<PathAlgorithm> = getPathAlgorithmsUseCase.execute()
 
     private val settings = MutableStateFlow(UiSettings(location = locations.first()))
 
@@ -285,7 +293,13 @@ internal class SimulatorViewModel(
 
     fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
 
-    fun selectAlgorithm(algorithm: PathAlgorithm) = settings.update { it.copy(algorithm = algorithm) }
+    fun selectAlgorithm(algorithm: PathAlgorithm) {
+        if (algorithm !in algorithms) return
+        scope.launch {
+            setPathAlgorithmUseCase.execute(algorithm)
+            settings.update { it.copy(algorithm = algorithm) }
+        }
+    }
 
     fun showPlannedPath(isVisible: Boolean) = settings.update { it.copy(isPlannedPathVisible = isVisible) }
 

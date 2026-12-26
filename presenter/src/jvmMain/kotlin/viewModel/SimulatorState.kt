@@ -3,6 +3,7 @@ package viewModel
 import model.LidarConfiguration
 import model.Line
 import model.Location
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.Ray
@@ -31,7 +32,7 @@ internal data class SimulatorState(
     val isPlannedPathVisible: Boolean = true,
     /** Whether the map shows what the path search has looked at. */
     val areExploredCellsVisible: Boolean = false,
-    val algorithm: PathAlgorithm = PathAlgorithm.A_STAR,
+    val algorithm: PathAlgorithm = PathAlgorithm.DEFAULT,
     val movement: Movement = Movement.STOPPED,
 )
 

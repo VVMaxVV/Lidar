@@ -43,8 +43,8 @@ internal class MoveToGoalUseCaseImpl(
     private val steering: Steering,
     private val loop: SimulationLoop,
 ) : MoveToGoalUseCase {
-    /** What is left of the path to [goal]. */
-    private class Route(val goal: Point, var points: List<Point>)
+    /** What is left of the path to [goal], found while the algorithm had this [algorithmRevision]. */
+    private class Route(val goal: Point, val algorithmRevision: Int, var points: List<Point>)
 
     /** The drive started last, only its path may be shown. */
     private var latestDrive: Any? = null
@@ -76,7 +76,7 @@ internal class MoveToGoalUseCaseImpl(
             if (finish()) return@run false
 
             val seconds = elapsed.toDouble(DurationUnit.SECONDS)
-            var motion = route?.takeIf { it.goal == goal() && isClear(it) }?.let { steer(it, seconds) }
+            var motion = route?.takeIf { isWanted(it) && isClear(it) }?.let { steer(it, seconds) }
             if (motion == null) {
                 val here = currentPosition().currentCoordinates
                 if (here.getDistance(planningPlace) > SAME_PLACE) {
@@ -109,11 +109,20 @@ internal class MoveToGoalUseCaseImpl(
     }
 
     private suspend fun plan(): Route {
-        val goal = goal()
-        val points = getPathUseCase.execute(currentPosition(), goal)
-        if (points.isEmpty()) throw PathNotExistException()
-        return Route(goal, points)
+        while (true) {
+            val goal = goal()
+            val revision = pathRepository.getAlgorithmRevision()
+            val points = getPathUseCase.execute(currentPosition(), goal)
+            // Another algorithm was selected during the search, so its result is out of date.
+            if (revision != pathRepository.getAlgorithmRevision()) continue
+            if (points.isEmpty()) throw PathNotExistException()
+            return Route(goal, revision, points)
+        }
     }
+
+    /** Whether the user has not changed the goal or the algorithm since the search. */
+    private fun isWanted(route: Route) =
+        route.goal == goal() && route.algorithmRevision == pathRepository.getAlgorithmRevision()
 
     private fun steer(route: Route, seconds: Double): Motion? {
         val position = currentPosition()
