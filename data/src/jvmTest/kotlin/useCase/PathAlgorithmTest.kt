@@ -2,6 +2,7 @@ package useCase
 
 import factory.AStarPathFactory
 import factory.FakePathFactory
+import factory.FullSearchPlannerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import model.PathAlgorithm
@@ -18,7 +19,12 @@ import kotlin.time.Duration.Companion.seconds
 internal class PathAlgorithmTest {
     private val other = FakePathFactory()
     private val simulator =
-        Simulator(mapOf(PathAlgorithm.A_STAR to AStarPathFactory(), PathAlgorithm.D_STAR_LITE to other))
+        Simulator(
+            mapOf(
+                PathAlgorithm.A_STAR to FullSearchPlannerFactory(AStarPathFactory()),
+                PathAlgorithm.D_STAR_LITE to FullSearchPlannerFactory(other),
+            ),
+        )
     private val explored = simulator.koin.get<GetExploredCellsUseCase>().execute()
 
     private fun select(algorithm: PathAlgorithm) = simulator.koin.get<SetPathAlgorithmUseCase>().execute(algorithm)

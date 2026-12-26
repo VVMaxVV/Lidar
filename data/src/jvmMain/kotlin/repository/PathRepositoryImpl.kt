@@ -7,8 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import model.Area
+import model.Cell
 import model.ExploredCells
-import model.GridSpace
 import model.Line
 import model.PathAlgorithm
 import model.Point
@@ -16,7 +17,6 @@ import model.Position
 import model.Robot
 import util.COORDINATE_TOLERANCE
 import util.getDistance
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -24,28 +24,6 @@ import kotlin.math.roundToInt
  * and a robot that touches a wall is still closer to a stored point than the steering allows on a curve.
  */
 private const val DETECTION_SPACING = 0.04
-
-private data class Cell(val x: Int, val y: Int) {
-    val centre get() = Point(x, y)
-
-    /** Whether a part of the way is inside the cell. A way along the border is outside. */
-    fun isCrossedBy(way: Line): Boolean {
-        val (first, last) = getPartWithin(way.startPoint.x, way.endPoint.x, x)
-        val (firstByY, lastByY) = getPartWithin(way.startPoint.y, way.endPoint.y, y)
-        return minOf(last, lastByY) - maxOf(first, firstByY) > COORDINATE_TOLERANCE
-    }
-
-    /** The shares of the way where its coordinate is within the cell around [centre], reversed if there are none. */
-    private fun getPartWithin(start: Double, end: Double, centre: Int): Pair<Double, Double> {
-        val delta = end - start
-        if (abs(delta) < COORDINATE_TOLERANCE) {
-            return if (abs(start - centre) < 0.5 - COORDINATE_TOLERANCE) 0.0 to 1.0 else 1.0 to 0.0
-        }
-        val first = (centre - 0.5 - start) / delta
-        val second = (centre + 0.5 - start) / delta
-        return maxOf(minOf(first, second), 0.0) to minOf(maxOf(first, second), 1.0)
-    }
-}
 
 internal class PathRepositoryImpl(
     private val pathFactories: PathFactories,
@@ -75,7 +53,7 @@ internal class PathRepositoryImpl(
 
     override suspend fun getPath(start: Position, goal: Point, isReachable: (Point) -> Boolean): List<Point> {
         val revision = algorithmRevision
-        val pathFactory = pathFactories[algorithm]
+        val plannerFactory = pathFactories[algorithm]
         // Next to a wall the cell of the start can be occupied, or its centre can be behind the wall.
         val from = nearestFreeCell(start.currentCoordinates, isReachable) ?: return emptyList()
         // Next to a wall another cell can be the only one with a clear way to the goal.
@@ -88,31 +66,21 @@ internal class PathRepositoryImpl(
         val bottom = cells.minOf { it.y } - 1L
         val width = cells.maxOf { it.x } - left + 2
         val height = cells.maxOf { it.y } - bottom + 2
-        val maxCells = pathFactory.maxCells
+        val maxCells = plannerFactory.maxCells
         if (width > maxCells || height > maxCells || width * height > maxCells) {
             throw GoalTooFarException()
         }
-        val minX = left.toInt()
-        val minY = bottom.toInt()
-
-        // The grid is a copy, because new obstacles can arrive while the search runs.
-        val grid = Array(width.toInt()) { BooleanArray(height.toInt()) { true } }
-        obstacles.keys.forEach { grid[it.x - minX][it.y - minY] = false }
-
-        fun toWorld(points: List<Point>) = points.map { it.movedBy(minX.toDouble(), minY.toDouble()) }
+        val area = Area(left.toInt(), bottom.toInt(), width.toInt(), height.toInt())
+        // A copy, because new obstacles can arrive while the search runs.
+        val occupied = obstacles.keys.toList()
 
         // A cancelled search ends here, so it does not replace the cells of the next one.
-        val (path, looked) = withContext(searchDispatcher) {
-            val search = pathFactory.search(
-                start = Point(from.x - minX, from.y - minY),
-                goal = Point(to.x - minX, to.y - minY),
-                space = GridSpace(grid),
-                heading = start.currentTiltAngle,
-            )
-            toWorld(search.path) to ExploredCells { toWorld(search.explored.centres) }
+        val search = withContext(searchDispatcher) {
+            plannerFactory.create(to).plan(from, start.currentTiltAngle, area, occupied)
         }
         // Another algorithm can be selected while the search runs.
-        if (revision == algorithmRevision) explored.value = looked
+        if (revision == algorithmRevision) explored.value = search.explored
+        val path = search.path
         return if (path.isEmpty() || path.last() == goal) path else path + goal
     }
 

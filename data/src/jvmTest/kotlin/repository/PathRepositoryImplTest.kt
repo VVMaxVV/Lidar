@@ -3,6 +3,7 @@ package repository
 import exception.GoalTooFarException
 import factory.AStarPathFactory
 import factory.FakePathFactory
+import factory.FullSearchPlannerFactory
 import factory.PathFactories
 import kotlinx.coroutines.runBlocking
 import model.PathAlgorithm
@@ -19,7 +20,7 @@ import kotlin.math.roundToInt
 
 internal class PathRepositoryImplTest {
     private val repository =
-        PathRepositoryImpl(PathFactories(mapOf(PathAlgorithm.A_STAR to AStarPathFactory())))
+        PathRepositoryImpl(PathFactories(mapOf(PathAlgorithm.A_STAR to FullSearchPlannerFactory(AStarPathFactory()))))
 
     private suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean = { true }) =
         repository.getPath(Position(start, TiltAngle.ofDegrees(0.0)), goal, isReachable)
@@ -74,7 +75,7 @@ internal class PathRepositoryImplTest {
     @Test
     fun `GIVEN two algorithms THEN the set one searches, also after the map is cleared`() = runBlocking {
         val fakes = PathAlgorithm.entries.associateWith { FakePathFactory() }
-        val repository = PathRepositoryImpl(PathFactories(fakes))
+        val repository = PathRepositoryImpl(PathFactories(fakes.mapValues { FullSearchPlannerFactory(it.value) }))
         val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
         fun searches() = fakes.values.map { it.searches }
 
@@ -93,7 +94,7 @@ internal class PathRepositoryImplTest {
         lateinit var repository: PathRepository
         val old = FakePathFactory { repository.setAlgorithm(PathAlgorithm.D_STAR_LITE) }
         val factories = mapOf(PathAlgorithm.A_STAR to old, PathAlgorithm.D_STAR_LITE to FakePathFactory())
-        repository = PathRepositoryImpl(PathFactories(factories))
+        repository = PathRepositoryImpl(PathFactories(factories.mapValues { FullSearchPlannerFactory(it.value) }))
         val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
 
         repository.getPath(start, Point(5, 0)) { true }
@@ -111,7 +112,7 @@ internal class PathRepositoryImplTest {
             repository.setAlgorithm(PathAlgorithm.A_STAR)
         }
         val factories = mapOf(PathAlgorithm.A_STAR to aStar, PathAlgorithm.D_STAR_LITE to FakePathFactory())
-        repository = PathRepositoryImpl(PathFactories(factories))
+        repository = PathRepositoryImpl(PathFactories(factories.mapValues { FullSearchPlannerFactory(it.value) }))
 
         repository.getPath(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)), Point(5, 0)) { true }
 
