@@ -115,6 +115,9 @@ internal class MoveToGoalTest {
                 simulator.start(FOURTH, Point(0, 0))
 
                 assertReached(goal)
+
+                // Even the longest way is remembered from its beginning
+                assertEquals(Point(0, 0), simulator.trajectory.first())
             }
         }
     }
