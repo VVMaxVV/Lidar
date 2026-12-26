@@ -1,5 +1,6 @@
 package factory
 
+import model.Cell
 import model.GridSpace
 import model.Point
 import model.TiltAngle
@@ -7,8 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.roundToInt
 import kotlin.random.Random
 
 internal class AStarPathFactoryTest {
@@ -19,40 +18,10 @@ internal class AStarPathFactoryTest {
 
     private fun find(goal: Point = Point(8.0, 5.0), heading: Double = 0.0) = search(goal, heading).path
 
-    /** Quarter turns on the way, the one at the start included. */
-    private fun turns(path: List<Point>, heading: Double = 0.0): Int {
-        val steps = path.zipWithNext { a, b -> TiltAngle.ofDegrees(Math.toDegrees(atan2(b.y - a.y, b.x - a.x)) - 90) }
-        return (listOf(TiltAngle.ofDegrees(heading)) + steps).zipWithNext { a, b ->
-            val degrees = abs(a.degrees - b.degrees)
-            (minOf(degrees, 360 - degrees) / 90).roundToInt()
-        }.sum()
-    }
-
-    /** Steps and turns of the cheapest path, found by trying everything in the order of cost. */
-    private fun cheapest(start: Point, goal: Point, heading: Int): Int? {
-        val steps = listOf(0 to 1, -1 to 0, 0 to -1, 1 to 0)
-        val best = mutableMapOf(Triple(start.x.toInt(), start.y.toInt(), heading) to 0)
-        var changed = true
-        while (changed) {
-            changed = false
-            for ((state, cost) in best.toMap()) {
-                val (x, y, direction) = state
-                val next = listOf(
-                    Triple(x, y, (direction + 1) % 4) to cost + TURN_COST,
-                    Triple(x, y, (direction + 3) % 4) to cost + TURN_COST,
-                    Triple(x + steps[direction].first, y + steps[direction].second, direction) to cost + 1,
-                )
-                next.filter { (it.first.first in 0..9) && (it.first.second in 0..9) }
-                    .filter { (to, _) -> grid[to.first][to.second] || to.first == x && to.second == y }
-                    .filter { (to, newCost) -> newCost < (best[to] ?: Int.MAX_VALUE) }
-                    .forEach { (to, newCost) ->
-                        best[to] = newCost
-                        changed = true
-                    }
-            }
+    private fun cheapest(start: Point, goal: Point, heading: Int) =
+        cheapest(Cell(start.x.toInt(), start.y.toInt()), Cell(goal.x.toInt(), goal.y.toInt()), heading) { x, y ->
+            x in 0..9 && y in 0..9 && grid[x][y]
         }
-        return (0..3).mapNotNull { best[Triple(goal.x.toInt(), goal.y.toInt(), it)] }.minOrNull()
-    }
 
     private fun assertSteps(path: List<Point>) = path.zipWithNext { a, b ->
         assertEquals(1, abs(a.x.toInt() - b.x.toInt()) + abs(a.y.toInt() - b.y.toInt()))

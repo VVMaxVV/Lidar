@@ -12,8 +12,12 @@ import kotlin.math.roundToInt
  */
 internal const val TURN_COST = 9
 
-/** Up, left, down, right: the heading of the robot in quarter turns. */
+/** The heading of the robot in quarter turns. */
 internal const val HEADINGS = 4
+internal const val UP = 0
+internal const val LEFT = 1
+internal const val DOWN = 2
+internal const val RIGHT = 3
 internal val STEP_X = intArrayOf(0, -1, 0, 1)
 internal val STEP_Y = intArrayOf(1, 0, -1, 0)
 
