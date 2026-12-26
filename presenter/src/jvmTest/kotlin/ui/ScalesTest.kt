@@ -62,6 +62,35 @@ internal class ScalesTest {
     }
 
     @Test
+    fun `GIVEN a room away from zero THEN both its axes have numbers and the grid is not empty`() {
+        for (size in SIZES) {
+            for (range in listOf(1..9, 12..18, -18..-12, 103..108)) {
+                val walls = room(range).walls
+
+                val scale = MapScales(walls, density, measure).at(size)
+
+                assertReadable(scale.labels, size, "$range in $size")
+                // Under the walls and to the left of them
+                val corner = scale.viewport.toScreen(Point(range.first, range.first))
+                val (alongX, alongY) = scale.labels.partition { it.topLeft.y > corner.y }
+                listOf(alongX, alongY).forEach { labels ->
+                    val inside = labels.count { it.text.layoutInput.text.text.toInt() in range }
+                    assertTrue("$range in $size: $inside", inside >= 2)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN the first location THEN the numbers are tens as in the design`() {
+        val walls = listOf(Line(Point(-10, -10), Point(-10, 20)), Line(Point(10, 20), Point(10, -10)))
+
+        val labels = MapScales(walls, density, measure).at(SIZES[2]).labels
+
+        assertEquals(setOf("-10", "0", "10", "20"), labels.map { it.text.layoutInput.text.text }.toSet())
+    }
+
+    @Test
     fun `GIVEN the same size THEN the map scale is not calculated again`() {
         val scales = MapScales(room(10).walls, density, measure)
 

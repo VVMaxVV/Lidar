@@ -23,10 +23,14 @@ private val MIN_MARGIN = 48.dp
 private val LABEL_GAP = 10.dp
 
 /** Labels closer to each other than this could touch. */
-private val MIN_LABEL_DISTANCE = 44.dp
+private val MIN_LABEL_DISTANCE = 40.dp
 
 /** Units between two labels. The grid has one line more between them. */
-private val LABEL_STEPS = generateSequence(10) { it * 10 }.flatMap { sequenceOf(it, it * 2, it * 5) }
+private val LABEL_STEPS = generateSequence(1) { it * 10 }.flatMap { sequenceOf(it, it * 2, it * 5) }
+
+/** Finer steps are only for walls that would get fewer than [MIN_LABELS] along one of the axes. */
+private const val USUAL_STEP = 10
+private const val MIN_LABELS = 2
 
 private val EMPTY_MAP = AABBBox(Point(-10, 10), Point(10, -10))
 
@@ -51,9 +55,22 @@ internal class MapScales(
 
     private fun calculate(size: Size): MapScale {
         val viewport = fit(size)
+        val step = getLabelStep(viewport.scale)
+        return MapScale(size, viewport, getGrid(size, viewport, step / 2.0), getLabels(size, viewport, step))
+    }
+
+    private fun getLabelStep(scale: Float): Int {
         val minDistance = with(density) { MIN_LABEL_DISTANCE.toPx() }
-        val step = LABEL_STEPS.first { it * viewport.scale >= minDistance }
-        return MapScale(size, viewport, getGrid(size, viewport, step / 2), getLabels(size, viewport, step))
+        val readable = LABEL_STEPS.dropWhile { it * scale < minDistance }
+        val usual = readable.first { it >= USUAL_STEP }
+        val steps = readable.takeWhile { it <= usual }.toList()
+        return steps.lastOrNull(::hasEnoughLabels) ?: steps.first()
+    }
+
+    private fun hasEnoughLabels(step: Int): Boolean {
+        val (left, top) = bounds.firstPoint
+        val (right, bottom) = bounds.secondPoint
+        return multiplesOf(step, left, right).size >= MIN_LABELS && multiplesOf(step, bottom, top).size >= MIN_LABELS
     }
 
     private fun fit(size: Size): Viewport {
@@ -68,16 +85,16 @@ internal class MapScales(
         return Viewport.centeredAt(Point((left + right) / 2, (top + bottom) / 2), size, scale)
     }
 
-    private fun getGrid(size: Size, viewport: Viewport, step: Int) = Path().apply {
+    private fun getGrid(size: Size, viewport: Viewport, step: Double) = Path().apply {
         val start = viewport.toWorld(Offset(0f, size.height))
         val end = viewport.toWorld(Offset(size.width, 0f))
-        multiplesOf(step, start.x, end.x).forEach {
-            val x = viewport.toScreen(Point(it, 0)).x
+        multiplesOf(1, start.x / step, end.x / step).forEach {
+            val x = viewport.toScreen(Point(it * step, 0.0)).x
             moveTo(x, 0f)
             lineTo(x, size.height)
         }
-        multiplesOf(step, start.y, end.y).forEach {
-            val y = viewport.toScreen(Point(0, it)).y
+        multiplesOf(1, start.y / step, end.y / step).forEach {
+            val y = viewport.toScreen(Point(0.0, it * step)).y
             moveTo(0f, y)
             lineTo(size.width, y)
         }
