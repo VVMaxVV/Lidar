@@ -137,6 +137,29 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
+    fun `GIVEN a change that the lidar fails on THEN a message is shown and the next one works`() {
+        val applied = mutableListOf<Int>()
+        val viewModel = viewModel {
+            single<SetupLidarConfigurationUseCase> {
+                object : SetupLidarConfigurationUseCase {
+                    override suspend fun execute(configuration: LidarConfiguration) {
+                        if (configuration.sectors == 8) error("broken")
+                        applied += configuration.sectors
+                    }
+                }
+            }
+        }
+        awaitState(viewModel) { true }
+
+        viewModel.changeLidar { it.copy(sectors = 8) }
+        awaitState(viewModel) { viewModel.message.value?.text == "Unexpected error: broken" }
+        viewModel.changeLidar { it.copy(sectors = 9) }
+        awaitState(viewModel) { true }
+
+        assertEquals(listOf(16, 9), applied)
+    }
+
+    @Test
     fun `GIVEN the lidar changes during a drive THEN every picture belongs to one configuration`() {
         val viewModel = viewModel {
             single<SetupLidarConfigurationUseCase> {

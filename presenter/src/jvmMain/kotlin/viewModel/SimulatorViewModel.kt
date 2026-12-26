@@ -4,6 +4,7 @@ import exception.GoalPointNotDefinedException
 import exception.GoalTooFarException
 import exception.PathNotExistException
 import exception.RobotStuckException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -182,9 +183,20 @@ internal class SimulatorViewModel(
         scope.launch {
             lidarSettings.map { it.configuration }
                 .distinctUntilChanged()
-                .collect(setupLidarConfigurationUseCase::execute)
+                .collect(::setupLidar)
         }
         scope.launch { setCurrentPositionUseCase.execute(locations.first().start) }
+    }
+
+    /** An error is only shown, so the next change of the settings works again. */
+    private suspend fun setupLidar(configuration: LidarConfiguration) {
+        try {
+            setupLidarConfigurationUseCase.execute(configuration)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            showError("Unexpected error", e)
+        }
     }
 
     /** Shown at once and applied to the lidar as soon as it is free. */
