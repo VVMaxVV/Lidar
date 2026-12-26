@@ -36,7 +36,7 @@ private val PARAMETERS_MIN_WIDTH = 360.dp
 
 // Height left for the controls under each canvas
 private val NAVIGATION_HEIGHT = 228.dp
-private val MAP_CONTROLS_HEIGHT = 260.dp
+private val MAP_CONTROLS_HEIGHT = 308.dp
 private val MIN_CANVAS_HEIGHT = 240.dp
 
 class MainWindow internal constructor(private val viewModel: SimulatorViewModel) {

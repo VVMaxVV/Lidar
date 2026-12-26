@@ -24,6 +24,7 @@ Run these commands from the root of the repository:
 - `W`, `A`, `S`, `D`: move the robot forward, left, backward and right.
 - Left and right arrows: turn the robot.
 - Start move: the autopilot drives the robot to the goal. Press it again to stop.
+  While it drives, the map shows the planned path as a yellow line, even if the trajectory (blue) is hidden.
 - Set goal by coordinate: set the goal from the x and y fields.
 - Show trajectory, Hide trajectory, Clear trajectory: control the trajectory shown on the map.
 - Set `<name>` location: load one of the sample locations.
@@ -54,7 +55,7 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
 ## Adding a location
 
-1. Create a text file in `data/src/jvmMain/resources/locations/`, for example `fourth.txt`.
+1. Create a text file in `data/src/jvmMain/resources/locations/`, for example `fifth.txt`.
 2. Write the location in this format. Each line is `key: value`, and `#` starts a comment:
 
    ```
@@ -67,6 +68,8 @@ See [benchmarks/README.md](benchmarks/README.md) for how to measure performance.
 
    The start must be at least 0.4 away from every wall, which is the radius of the robot.
    Make passages at least 2 units wide: the autopilot plans on a grid of 1x1 cells and may not find a narrower one.
+   Build the walls around (0, 0): it is the middle of the map, which shows at least 50 units to each side,
+   and more if the walls go further.
 
 3. Add the file name to a new line in `index.txt`. The order of the lines is the order of the buttons.
    The first location is selected at start.

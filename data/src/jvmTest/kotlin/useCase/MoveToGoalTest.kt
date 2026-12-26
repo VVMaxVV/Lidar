@@ -89,6 +89,54 @@ internal class MoveToGoalTest {
     }
 
     @Test
+    fun `GIVEN large location that is not known yet THEN the robot finds a way to every part of it`() {
+        val goals = listOf(
+            // The corners
+            Point(-85, 85),
+            Point(85, 85),
+            Point(85, -85),
+            Point(-85, -85),
+            // On the other sides of the walls around the start, the last one is the longest search for a way
+            Point(20, 5),
+            Point(15, -5),
+            Point(-87, 22),
+            // Inside the room below the start, and beside a wall in it
+            Point(0, -30),
+            Point(15, -15),
+            // Dead ends and passages between boxes
+            Point(-55, 85),
+            Point(-35, -85),
+            Point(65, 70),
+            Point(75, 85),
+            Point(80, 15),
+        )
+        for (goal in goals) {
+            simulator.run {
+                simulator.start(FOURTH, Point(0, 0))
+
+                assertReached(goal)
+
+                // Even the longest way is remembered from its beginning
+                assertEquals(Point(0, 0), simulator.trajectory.first())
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN goal in a closed room of a large location THEN there is no path`() {
+        // A box, and a room at the outer wall, which has to be seen first
+        for (goal in listOf(Point(42, 65), Point(-10, 70))) {
+            assertThrows(PathNotExistException::class.java) {
+                simulator.run {
+                    simulator.start(FOURTH, Point(0, 0))
+                    simulator.drive(goal)
+                }
+            }
+            simulator.checkSteps()
+        }
+    }
+
+    @Test
     fun `GIVEN goal that is too far to search THEN it is told`() {
         assertThrows(GoalTooFarException::class.java) {
             simulator.run {
@@ -227,4 +275,36 @@ internal class MoveToGoalTest {
 
         assertReached(Point(0, 12))
     }
+
+    @Test
+    fun `GIVEN drive around walls THEN the planned path always leads to the goal and is gone there`() = simulator.run {
+        simulator.start(THIRD, Point(0, 0))
+        val goal = Point(-15, 0)
+
+        assertReached(goal)
+
+        val paths = simulator.plannedPaths
+        assertTrue("$paths", paths.all { it.last() == goal })
+        assertTrue("$paths", paths.any { it.size > 1 } && paths.last() == listOf(goal))
+        // It changes only with a new plan or a passed point, not with every step
+        assertTrue("${paths.size} of ${simulator.steps.size}", paths.size < simulator.steps.size / 3)
+        assertEquals(emptyList<Point>(), simulator.plannedPath)
+    }
+
+    @Test
+    fun `GIVEN goal changed on the way THEN the planned path leads to the new one until the drive is cancelled`() =
+        simulator.run {
+            simulator.start(FIRST, Point(0, 0))
+            val drive = launch { simulator.drive(Point(0, 15)) }
+            delay(500.milliseconds)
+            assertEquals(listOf(Point(0, 15)), simulator.plannedPath)
+
+            simulator.setGoal(Point(0, -8))
+            delay(500.milliseconds)
+            assertEquals(Point(0, -8), simulator.plannedPath.last())
+            drive.cancel()
+            drive.join()
+
+            assertEquals(emptyList<Point>(), simulator.plannedPath)
+        }
 }

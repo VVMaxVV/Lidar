@@ -4,6 +4,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -73,8 +74,8 @@ class MainWindowLayoutTest {
     fun `controls under the canvases are visible in a wide and low window`() =
         showWindow(WIDE_WIDTH, LOW_HEIGHT) { nodes ->
             // The last control under each canvas
-            listOf("Set goal by coordinate", "Set third sample location").forEach { label ->
-                val bottom = nodes.boundsOfText(label).bottom
+            listOf("Set goal by coordinate", "Set fourth sample location").forEach { label ->
+                val bottom = nodes.boundsOfButton(label).bottom
                 assertTrue("'$label' ends at $bottom", bottom <= LOW_HEIGHT)
             }
         }
@@ -82,8 +83,13 @@ class MainWindowLayoutTest {
     private fun List<SemanticsNode>.boundsOfTag(tag: String) =
         boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
 
-    private fun List<SemanticsNode>.boundsOfText(text: String) =
-        boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
+    // The button itself, its text is smaller
+    private fun List<SemanticsNode>.boundsOfButton(label: String) = boundsOf { node ->
+        node.config.getOrNull(SemanticsProperties.Role) == Role.Button && node.children.any { it.hasText(label) }
+    }
+
+    private fun SemanticsNode.hasText(text: String) =
+        config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
 
     // The whole size of the node, also the part a parent would cut off
     private fun List<SemanticsNode>.boundsOf(isWanted: (SemanticsNode) -> Boolean): Rect {

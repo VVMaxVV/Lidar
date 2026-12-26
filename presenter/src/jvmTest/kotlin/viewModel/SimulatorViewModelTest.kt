@@ -33,12 +33,12 @@ import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import repository.LocationRepository
+import repository.PlannedPathRepository
 import useCase.GetUiRaysUseCase
 import useCase.MoveToGoalUseCase
 import useCase.MoveUseCase
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** The commands of the view model, in virtual time. */
@@ -87,7 +87,7 @@ internal class SimulatorViewModelTest {
         assertEquals(16, state.worldRays.size)
         assertEquals(17, state.sensorRays.size)
         assertEquals(viewModel.locations.first().start, state.position)
-        assertEquals(viewModel.locations.first().walls.toSet(), state.walls.toSet())
+        assertEquals(viewModel.locations.first().walls, state.location?.walls)
     }
 
     @Test
@@ -267,11 +267,21 @@ internal class SimulatorViewModelTest {
             state.position == other.start &&
                 state.goal == null &&
                 state.trajectory.isEmpty() &&
-                state.walls == other.walls &&
+                state.location?.walls == other.walls &&
                 state.worldRays.all { it.start == other.start.currentCoordinates }
         }
         assertEquals(16, state.detections.size)
         state.worldRays.forEach { assertEquals(120.0, it.end.y, 1e-9) }
+    }
+
+    @Test
+    fun `GIVEN a large location THEN the map gets all of it, also what is far from the robot`() {
+        assertEquals(viewModel.locations.first(), awaitState { it.position != null }.location)
+        val large = viewModel.locations[3]
+
+        viewModel.setLocation(large)
+
+        awaitState { it.location == large }
     }
 
     @Test
@@ -287,7 +297,7 @@ internal class SimulatorViewModelTest {
         }
 
         assertEquals(listOf(location), viewModel.locations)
-        awaitState(viewModel) { it.position == start && it.walls == location.walls }
+        awaitState(viewModel) { it.position == start && it.location?.walls == location.walls }
     }
 
     @Test
@@ -313,6 +323,57 @@ internal class SimulatorViewModelTest {
     }
 
     @Test
+    fun `GIVEN the autopilot drives THEN its path is shown even without the trajectory until it stops`() {
+        val goal = Point(0, 15)
+        viewModel.setGoal("0", "15")
+        viewModel.toggleTrajectory()
+        awaitState { it.goal == goal && it.plannedPath.isEmpty() }
+
+        val stops = listOf(
+            { viewModel.toggleMoveToGoal() },
+            { viewModel.press(Movements.MoveBackward) },
+            { viewModel.setLocation(viewModel.locations.first()) },
+        )
+        stops.forEach { stop ->
+            viewModel.toggleMoveToGoal()
+            awaitState { it.plannedPath == listOf(goal) && !it.isTrajectoryVisible }
+
+            stop()
+
+            awaitState { it.plannedPath.isEmpty() && it.movement == Movement.STOPPED }
+            viewModel.releaseAll()
+        }
+
+        viewModel.setGoal("0", "15")
+        viewModel.toggleMoveToGoal()
+        awaitState { it.plannedPath == listOf(goal) }
+        scheduler.advanceUntilIdle()
+        awaitState { it.plannedPath.isEmpty() && it.position?.currentCoordinates == goal }
+    }
+
+    @Test
+    fun `GIVEN a stopped autopilot ends late THEN its path is hidden at once`() {
+        val search = CompletableDeferred<Unit>()
+        val viewModel = viewModel {
+            single<MoveToGoalUseCase> {
+                object : MoveToGoalUseCase {
+                    override suspend fun execute() {
+                        get<PlannedPathRepository>().setPath(listOf(Point(1, 2)))
+                        withContext(NonCancellable) { search.await() }
+                    }
+                }
+            }
+        }
+        viewModel.toggleMoveToGoal()
+        awaitState(viewModel) { it.plannedPath == listOf(Point(1, 2)) }
+
+        viewModel.toggleMoveToGoal()
+
+        awaitState(viewModel) { it.plannedPath.isEmpty() }
+        search.complete(Unit)
+    }
+
+    @Test
     fun `GIVEN a wall on one side THEN the sensor view shows it on the same side`() {
         for (x in listOf(-10, 10)) {
             val wall = Line(Point(x, 5), Point(x, 30))
@@ -320,24 +381,8 @@ internal class SimulatorViewModelTest {
 
             viewModel.setLocation(location)
 
-            val detections = awaitState { it.walls == location.walls && it.detections.isNotEmpty() }.detections
+            val detections = awaitState { it.location == location && it.detections.isNotEmpty() }.detections
             assertTrue("$detections", detections.all { it.startPoint.x * x > 0 && it.endPoint.x * x > 0 })
         }
-    }
-
-    @Test
-    fun `GIVEN robot driven into another chunk THEN the walls around it are read again`() {
-        // Walls up to y = 55 are around the start, this one only after the robot has passed y = 5
-        val far = Line(Point(-10, 60), Point(10, 60))
-        val location = viewModel.locations.first().copy(walls = listOf(Line(Point(-10, -10), Point(10, -10)), far))
-        viewModel.setLocation(location)
-        awaitState { it.walls == listOf(location.walls.first()) }
-
-        viewModel.press(Movements.MoveForward)
-        scheduler.advanceTimeBy(1.seconds)
-
-        awaitState { far in it.walls }
-        viewModel.releaseAll()
-        scheduler.advanceUntilIdle()
     }
 }

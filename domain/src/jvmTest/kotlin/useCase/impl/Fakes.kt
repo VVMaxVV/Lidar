@@ -12,6 +12,7 @@ import repository.GoalPointRepository
 import repository.LidarDataRepository
 import repository.ObstaclesRepository
 import repository.PathRepository
+import repository.PlannedPathRepository
 import repository.TrajectoryRepository
 import useCase.ScanUseCase
 
@@ -39,6 +40,18 @@ internal class FakeTrajectory : TrajectoryRepository {
     }
     override fun getTrajectory() = state
     override fun clearTrajectory() = Unit
+}
+
+/** Remembers every path that was shown. */
+internal class FakePlannedPath : PlannedPathRepository {
+    val state = MutableStateFlow(emptyList<Point>())
+    val shown = mutableListOf<List<Point>>()
+    override fun setPath(path: List<Point>) {
+        if (path != state.value) shown.add(path)
+        state.value = path
+    }
+    override fun getPath() = state
+    override fun clearPath() = setPath(emptyList())
 }
 
 internal class FakeLidar : LidarDataRepository {

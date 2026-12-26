@@ -12,13 +12,13 @@ internal class TrajectoryRepositoryImplTest {
     private fun add(numbers: IntRange) = numbers.forEach { repository.addPoint(Point(it, 0)) }
 
     @Test
-    fun `GIVEN more points than the limit THEN the newest 512 are kept in order`() {
-        add(1..512)
+    fun `GIVEN more points than the limit THEN the newest 2048 are kept in order`() {
+        add(1..2048)
         assertEquals(Point(1, 0), trajectory.first())
 
-        add(513..600)
+        add(2049..2100)
 
-        assertEquals((89..600).map { Point(it, 0) }, trajectory)
+        assertEquals((53..2100).map { Point(it, 0) }, trajectory)
     }
 
     @Test

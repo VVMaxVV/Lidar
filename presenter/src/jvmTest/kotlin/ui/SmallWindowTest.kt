@@ -46,7 +46,7 @@ internal class SmallWindowTest {
     fun `the last control of every column can be scrolled to on a very small screen`() {
         showVerySmallWindow()
 
-        listOf("Set goal by coordinate", "Set third sample location", "Set config").forEach {
+        listOf("Set goal by coordinate", "Set fourth sample location", "Set config").forEach {
             rule.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
     }

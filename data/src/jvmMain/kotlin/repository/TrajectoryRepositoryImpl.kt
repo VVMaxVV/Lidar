@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import model.Point
 
-/** With two points per unit it is a trail of about 255 units. */
-private const val MAX_TRAJECTORY_SIZE = 512
+/** At most two points per unit, so at least 1023 units: the longest tested drive takes about 570. */
+private const val MAX_TRAJECTORY_SIZE = 2048
 
 internal class TrajectoryRepositoryImpl : TrajectoryRepository {
     private val trajectory = MutableStateFlow<List<Point>>(emptyList())

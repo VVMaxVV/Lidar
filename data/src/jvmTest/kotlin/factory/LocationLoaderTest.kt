@@ -18,11 +18,12 @@ internal class LocationLoaderTest {
         assertThrows(IllegalArgumentException::class.java) { loadLocations(mapOf(*files)::get) }.message
 
     @Test
-    fun `GIVEN the shipped files THEN the three samples are loaded in order`() {
+    fun `GIVEN the shipped files THEN the four samples are loaded in order`() {
         val locations = loadLocations()
 
-        assertEquals(listOf("first sample", "second sample", "third sample"), locations.map { it.name })
-        assertEquals(listOf(4, 5, 7), locations.map { it.walls.size })
+        val names = listOf("first sample", "second sample", "third sample", "fourth sample")
+        assertEquals(names, locations.map { it.name })
+        assertEquals(listOf(4, 5, 7, 54), locations.map { it.walls.size })
         locations.forEach { assertEquals(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)), it.start) }
     }
 

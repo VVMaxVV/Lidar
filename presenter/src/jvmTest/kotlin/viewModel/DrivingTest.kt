@@ -248,7 +248,7 @@ internal class DrivingTest {
             assertTrue(state.trajectory.isEmpty())
             assertNull(state.goal)
             assertEquals(Movement.STOPPED, state.movement)
-            assertEquals(location.walls.toSet(), state.walls.toSet())
+            assertEquals(location.walls, state.location?.walls)
         }
         viewModel.press(MoveForward)
         viewModel.release(MoveForward)

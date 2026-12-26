@@ -1,12 +1,17 @@
 package useCase.impl
 
+import exception.PathNotExistException
 import exception.RobotStuckException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
+import kotlinx.coroutines.withContext
 import model.Line
 import model.Point
 import model.Position
@@ -30,12 +35,13 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MoveToGoalUseCaseTest {
     private var searches = 0
+    private val planned = FakePlannedPath()
 
     private fun TestScope.moveToGoal(
         positions: FakePositions,
         goal: Point,
         walls: List<Line> = emptyList(),
-        planningTime: Duration = Duration.ZERO,
+        planningTime: () -> Duration = { Duration.ZERO },
         map: PathRepository = EmptyMap(),
         path: (Point) -> List<Point>,
     ): MoveToGoalUseCaseImpl {
@@ -45,7 +51,9 @@ internal class MoveToGoalUseCaseTest {
         val getPath = object : GetPathUseCase {
             override suspend fun execute(start: Position, goal: Point): List<Point> {
                 searches++
-                delay(planningTime)
+                // Like the real search, it is not interrupted
+                withContext(NonCancellable) { delay(planningTime()) }
+                currentCoroutineContext().ensureActive()
                 return path(start.currentCoordinates)
             }
         }
@@ -53,6 +61,7 @@ internal class MoveToGoalUseCaseTest {
             positions,
             FakeGoals(goal),
             map,
+            planned,
             getPath,
             IsMovePossibleUseCaseImpl(positions, detector),
             MoveUseCaseImpl(positions, lidar, map, FakeTrajectory(), detector, scan),
@@ -160,18 +169,133 @@ internal class MoveToGoalUseCaseTest {
         job.join()
         assertEquals(2, searches)
         assertEquals(goal, positions.state.value!!.currentCoordinates)
+        val shown = listOf(listOf(corner, goal), listOf(Point(5, 10), goal), listOf(goal), emptyList())
+        assertEquals(shown, planned.shown)
     }
 
     @Test
     fun `GIVEN slow search THEN the robot does not jump after it`() = runTest {
         val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
         val positions = FakePositions(start)
-        val drive = moveToGoal(positions, Point(0, 10), planningTime = 2.seconds) { listOf(Point(0, 10)) }
+        val drive = moveToGoal(positions, Point(0, 10), planningTime = { 2.seconds }) { listOf(Point(0, 10)) }
 
         val job = launch { drive.execute() }
         delay(2.seconds + 80.milliseconds)
 
         assertTrue(positions.state.value!!.currentCoordinates.y in 0.1..1.5)
         job.cancel()
+    }
+
+    /** The robot sees the goal only from the corner, so it has to go there first. */
+    private fun mapWithCorner(goal: Point) = object : PathRepository by EmptyMap() {
+        override fun isWayClear(from: Point, to: Point) = to != goal
+    }
+
+    @Test
+    fun `GIVEN path with a corner THEN it is shown, gets shorter behind the corner and is gone at the goal`() =
+        runTest {
+            val corner = Point(0, 10)
+            val goal = Point(10, 10)
+            val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+
+            moveToGoal(positions, goal, map = mapWithCorner(goal)) { listOf(corner, goal) }.execute()
+
+            assertEquals(listOf(listOf(corner, goal), listOf(goal), emptyList()), planned.shown)
+        }
+
+    @Test
+    fun `GIVEN cancelled drive THEN its path is gone`() = runTest {
+        val goal = Point(0, 10)
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        val drive = moveToGoal(positions, goal) { listOf(goal) }
+        val job = launch { drive.execute() }
+        delay(300.milliseconds)
+        assertEquals(listOf(goal), planned.state.value)
+
+        job.cancel()
+        job.join()
+
+        assertEquals(listOf(listOf(goal), emptyList()), planned.shown)
+    }
+
+    @Test
+    fun `GIVEN drive that fails on the way THEN its path is gone`() {
+        val goal = Point(0, 10)
+        val wall = Line(Point(-5, 5), Point(5, 5))
+        val failures = mapOf(
+            RobotStuckException::class.java to listOf(goal),
+            PathNotExistException::class.java to emptyList(),
+        )
+        failures.forEach { (failure, secondPath) ->
+            searches = 0
+            planned.shown.clear()
+            val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+
+            assertThrows(failure) {
+                runTest {
+                    moveToGoal(positions, goal, listOf(wall)) { if (searches == 1) listOf(goal) else secondPath }
+                        .execute()
+                }
+            }
+
+            assertEquals(listOf(listOf(goal), emptyList()), planned.shown)
+        }
+    }
+
+    @Test
+    fun `GIVEN cancelled drive that ends late THEN the path of the next one stays`() = runTest {
+        val goal = Point(0, 20)
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        val drive = moveToGoal(positions, goal, planningTime = { if (searches == 1) 1.seconds else Duration.ZERO }) {
+            listOf(goal)
+        }
+        val first = launch { drive.execute() }
+        delay(100.milliseconds)
+        first.cancel()
+        val second = launch { drive.execute() }
+        delay(100.milliseconds)
+        assertTrue(!first.isCompleted)
+        assertEquals(listOf(goal), planned.state.value)
+
+        first.join()
+
+        assertTrue(second.isActive)
+        assertEquals(listOf(goal), planned.state.value)
+        second.join()
+        assertEquals(listOf(listOf(goal), emptyList()), planned.shown)
+    }
+
+    @Test
+    fun `GIVEN drive cancelled while it plans again THEN its path is gone while the next one searches`() = runTest {
+        val corner = Point(0, 20)
+        val goal = Point(10, 20)
+        var isSeen = false
+        val map = object : PathRepository by EmptyMap() {
+            override fun isWayClear(from: Point, to: Point) = to != goal
+            override fun getClearance(from: Point, to: Point) =
+                if (isSeen && from == corner && to == goal) 0.0 else Double.POSITIVE_INFINITY
+        }
+        val positions = FakePositions(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)))
+        val planningTime = { if (searches == 1) Duration.ZERO else 1.seconds }
+        val drive = moveToGoal(positions, goal, planningTime = planningTime, map = map) { listOf(corner, goal) }
+        val first = launch { drive.execute() }
+        delay(300.milliseconds)
+        isSeen = true
+        delay(20.milliseconds)
+        assertEquals(2, searches)
+        assertEquals(listOf(corner, goal), planned.state.value)
+
+        first.cancel()
+        val second = launch { drive.execute() }
+        delay(100.milliseconds)
+
+        // Both are searching now
+        assertTrue(!first.isCompleted)
+        assertEquals(3, searches)
+        assertEquals(emptyList<Point>(), planned.state.value)
+        first.join()
+        assertTrue(second.isActive)
+        assertEquals(emptyList<Point>(), planned.state.value)
+        second.cancel()
     }
 }

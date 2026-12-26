@@ -12,6 +12,7 @@ import model.headingTo
 import repository.CurrentPositionRepository
 import repository.GoalPointRepository
 import repository.PathRepository
+import repository.PlannedPathRepository
 import service.SimulationLoop
 import service.Steering
 import useCase.GetPathUseCase
@@ -35,6 +36,7 @@ internal class MoveToGoalUseCaseImpl(
     private val currentPositionRepository: CurrentPositionRepository,
     private val goalPointRepository: GoalPointRepository,
     private val pathRepository: PathRepository,
+    private val plannedPathRepository: PlannedPathRepository,
     private val getPathUseCase: GetPathUseCase,
     private val isMovePossibleUseCase: IsMovePossibleUseCase,
     private val moveUseCase: MoveUseCase,
@@ -44,7 +46,22 @@ internal class MoveToGoalUseCaseImpl(
     /** What is left of the path to [goal]. */
     private class Route(val goal: Point, var points: List<Point>)
 
+    /** The drive started last, only its path may be shown. */
+    private var latestDrive: Any? = null
+
     override suspend fun execute() {
+        val drive = Any()
+        latestDrive = drive
+        plannedPathRepository.clearPath()
+        try {
+            driveToGoal()
+        } finally {
+            // A cancelled drive ends only after its path search, and the next one can already show its own path.
+            if (latestDrive === drive) plannedPathRepository.clearPath()
+        }
+    }
+
+    private suspend fun driveToGoal() {
         var planningPlace = currentPosition().currentCoordinates
         goal()
         var route: Route? = null
@@ -66,6 +83,8 @@ internal class MoveToGoalUseCaseImpl(
                 route = planned
                 motion = steer(planned, seconds) ?: throw RobotStuckException()
             }
+            // Mostly the same list as in the last step, and then nobody is notified.
+            route?.let { plannedPathRepository.setPath(it.points) }
             moveUseCase.execute(motion, elapsed).contact?.let { contact ->
                 contacts.add(contact)
                 if (contacts.count { it.getDistance(contact) < SAME_PLACE } >= MAX_CONTACTS) throw RobotStuckException()
@@ -98,7 +117,8 @@ internal class MoveToGoalUseCaseImpl(
         // Goes to the furthest point that it can reach directly, so it does not have to touch the others.
         val visible = (points.lastIndex downTo 1).firstOrNull { pathRepository.isWayClear(here, points[it]) }
         val isPassed = points.size > 1 && here.getDistance(points.first()) < PASS_DISTANCE
-        route.points = points.drop(visible ?: if (isPassed) 1 else 0)
+        val passed = visible ?: if (isPassed) 1 else 0
+        if (passed > 0) route.points = points.drop(passed)
 
         val target = route.points.first()
         val nextTurn = route.points.getOrNull(1)?.let { here.headingTo(target).turnTo(target.headingTo(it)) }

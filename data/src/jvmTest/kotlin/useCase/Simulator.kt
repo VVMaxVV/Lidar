@@ -24,6 +24,8 @@ import repository.LidarDataRepository
 import repository.LidarDataRepositoryImpl
 import repository.PathRepository
 import repository.PathRepositoryImpl
+import repository.PlannedPathRepository
+import repository.PlannedPathRepositoryImpl
 import util.getDistance
 import util.isLineIntersection
 import kotlin.math.abs
@@ -35,6 +37,7 @@ import kotlin.time.TimeSource
 internal const val FIRST = 0
 internal const val SECOND = 1
 internal const val THIRD = 2
+internal const val FOURTH = 3
 
 internal val defaultLidar = LidarConfiguration(16, 48.0, 50.0)
 
@@ -62,6 +65,10 @@ internal class Simulator {
 
     /** Where the lidar has scanned since the start. */
     val scans = mutableListOf<Position?>()
+
+    /** Every change of the planned path. */
+    val plannedPaths = mutableListOf<List<Point>>()
+    val plannedPath get() = koin.get<GetPlannedPathUseCase>().execute().value
     var searches = 0
         private set
     var walls = emptyList<Line>()
@@ -76,6 +83,7 @@ internal class Simulator {
                 single<CoroutineDispatcher> { StandardTestDispatcher(scheduler) }
                 single<CurrentPositionRepository> { RecordingPositions() }
                 single<LidarDataRepository> { RecordingScans() }
+                single<PlannedPathRepository> { RecordingPlans() }
                 single<PathRepository> { CountingPaths(PathRepositoryImpl(get(), get())) }
             },
         )
@@ -102,6 +110,7 @@ internal class Simulator {
             .execute(chosen.copy(walls = walls, start = Position(point, TiltAngle.ofDegrees(degrees))))
         searches = 0
         scans.clear()
+        plannedPaths.clear()
         track.clear()
         track.add(Moment(time, position))
     }
@@ -145,6 +154,15 @@ internal class Simulator {
         override fun setScanResult(result: ScanResult) {
             lidar.setScanResult(result)
             scans.add(result.position)
+        }
+    }
+
+    private inner class RecordingPlans(private val plans: PlannedPathRepository = PlannedPathRepositoryImpl()) :
+        PlannedPathRepository by plans {
+        override fun setPath(path: List<Point>) {
+            // Nobody hears about a path that is set again
+            if (path != plans.getPath().value) plannedPaths.add(path)
+            plans.setPath(path)
         }
     }
 
