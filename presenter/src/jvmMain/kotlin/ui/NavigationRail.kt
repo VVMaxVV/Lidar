@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,12 +29,14 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import ui.theme.LidarIcons
 import ui.theme.LidarTheme
 
 private val RAIL_WIDTH = 72.dp
 
-/** The buttons of the panels. The button of the open panel closes it. */
+/** The buttons of the panels and of the theme. The button of the open panel closes it. */
 @Composable
 internal fun NavigationRail(layout: WindowLayout) {
     val colors = LidarTheme.colors
@@ -48,13 +51,40 @@ internal fun NavigationRail(layout: WindowLayout) {
             .fillMaxHeight()
             .background(colors.background)
             .edgeLine(Edge.END, colors.line)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 8.dp),
     ) {
-        Panel.entries.forEach { panel ->
-            RailButton(panel, isOpen = layout.panel == panel) { layout.togglePanel(panel) }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Panel.entries.forEach { panel ->
+                RailButton(panel, isOpen = layout.panel == panel) { layout.togglePanel(panel) }
+            }
         }
+        // Does not scroll, so it is always there
+        ThemeButton(layout)
+    }
+}
+
+@Composable
+private fun ThemeButton(layout: WindowLayout) {
+    val interactions = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .padding(bottom = 12.dp)
+            .fillMaxWidth()
+            .buttonLook(interactions, Color.Transparent)
+            .clickable(interactions, indication = null, role = Role.Button, onClick = layout::toggleTheme)
+            .semantics { stateDescription = if (layout.isDark) "Dark" else "Light" }
+            .height(48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            LidarIcons.Theme,
+            "Switch light or dark theme",
+            Modifier.size(20.dp),
+            tint = LidarTheme.colors.muted,
+        )
     }
 }
 

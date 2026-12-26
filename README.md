@@ -39,6 +39,7 @@ The rest of the window:
   While it drives, the map shows the planned path as a dashed orange line, even if the trajectory is hidden,
   and the bottom line shows how long the rest of the path is.
 - Both, Map, Sensor: choose what to see. Hide menu gives all the room to it.
+- The half-filled circle at the bottom left switches between the light and the dark theme.
 
 ## Modules
 

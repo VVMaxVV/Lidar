@@ -21,7 +21,7 @@ internal enum class ViewMode(val title: String, val hasMap: Boolean, val hasSens
     SENSOR("Sensor", false, true),
 }
 
-/** Which parts of the window are shown. */
+/** Which parts of the window are shown and in which theme. */
 @Stable
 internal class WindowLayout {
     /** The open panel, it is remembered while the menu is hidden. */
@@ -30,6 +30,13 @@ internal class WindowLayout {
     var view by mutableStateOf(ViewMode.BOTH)
     var isMenuShown by mutableStateOf(true)
         private set
+
+    var isDark by mutableStateOf(false)
+        private set
+
+    fun toggleTheme() {
+        isDark = !isDark
+    }
 
     fun togglePanel(pressed: Panel) {
         panel = pressed.takeIf { it != panel }

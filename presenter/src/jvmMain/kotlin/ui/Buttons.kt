@@ -25,6 +25,7 @@ import ui.theme.LidarTheme
 
 internal val CONTROL_HEIGHT = 44.dp
 
+/** For the buttons without an own background. */
 private const val HOVER_SHADE = 0.03f
 
 /** The look that all the buttons share: the shape, the shade under the mouse and the focus ring. */
@@ -36,13 +37,23 @@ internal fun Modifier.buttonLook(
     shape: RoundedCornerShape = LidarTheme.shape,
 ): Modifier {
     val isHovered = interactions.collectIsHoveredAsState().value
-    val shade = if (isHovered) LidarTheme.colors.ink.copy(alpha = HOVER_SHADE) else Color.Transparent
+    val colors = LidarTheme.colors
+    val shown = when {
+        !isHovered -> background
+        background == Color.Transparent -> colors.ink.copy(alpha = HOVER_SHADE)
+        else -> background.brighterBy(colors.hoverBrightness)
+    }
     return focusRing(interactions, shape)
         .clip(shape)
-        .background(background)
-        .background(shade)
+        .background(shown)
         .then(if (border == null) Modifier else Modifier.border(1.dp, border, shape))
 }
+
+private fun Color.brighterBy(factor: Float) = copy(
+    red = (red * factor).coerceAtMost(1f),
+    green = (green * factor).coerceAtMost(1f),
+    blue = (blue * factor).coerceAtMost(1f),
+)
 
 /** A button of the design with a text. It grows if the text needs more lines. */
 @Composable

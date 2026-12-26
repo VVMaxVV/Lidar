@@ -20,8 +20,24 @@ internal object LidarIcons {
     val HidePanel = icon("HidePanel", 18, "M10 4.5 5.5 9l4.5 4.5M14 4.5 9.5 9l4.5 4.5")
     val Menu = icon("Menu", 18, "M2.5 3.5h13v11h-13zM7 3.5v11", StrokeCap.Butt)
 
-    private fun icon(name: String, size: Int, path: String, cap: StrokeCap = StrokeCap.Round) =
-        ImageVector.Builder(name, size.dp, size.dp, size.toFloat(), size.toFloat()).addPath(
+    /** A circle with its right half filled. */
+    val Theme = icon(
+        "Theme",
+        20,
+        "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
+        StrokeCap.Butt,
+        filledPath = "M10 3a7 7 0 0 1 0 14z",
+    )
+
+    private fun icon(
+        name: String,
+        size: Int,
+        path: String,
+        cap: StrokeCap = StrokeCap.Round,
+        filledPath: String = "",
+    ) = ImageVector.Builder(name, size.dp, size.dp, size.toFloat(), size.toFloat())
+        .addPath(addPathNodes(filledPath), fill = SolidColor(Color.Black))
+        .addPath(
             pathData = addPathNodes(path),
             stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.6f,

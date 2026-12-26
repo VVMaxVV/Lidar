@@ -10,6 +10,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -52,6 +54,15 @@ internal class SmallWindowTest {
         open(panel)
 
         rule.onNodeWithText(last, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the theme button is there without scrolling on a very small screen`() {
+        val button = rule.onNodeWithContentDescription("Switch light or dark theme").assertIsDisplayed()
+
+        val bottom = button.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+        val window = rule.onNodeWithTag("rail").fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+        assertTrue("$bottom of $window", bottom <= window)
     }
 
     @Test

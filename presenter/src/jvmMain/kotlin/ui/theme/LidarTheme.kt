@@ -1,9 +1,13 @@
 package ui.theme
 
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.darkColors
 import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,7 +47,8 @@ internal object LidarTheme {
 @Composable
 internal fun LidarTheme(colors: LidarColors = LightColors, content: @Composable () -> Unit) {
     // The Material controls that are left get the same colors
-    val materialColors = lightColors(
+    val base = if (colors.isLight) lightColors() else darkColors()
+    val materialColors = base.copy(
         primary = colors.accent,
         onPrimary = colors.onAccent,
         background = colors.surface,
@@ -56,6 +61,12 @@ internal fun LidarTheme(colors: LidarColors = LightColors, content: @Composable 
         CompositionLocalProvider(
             LocalLidarColors provides colors,
             LocalContentColor provides colors.ink,
+            // Material makes texts and icons a bit transparent
+            LocalContentAlpha provides 1f,
+            LocalScrollbarStyle provides defaultScrollbarStyle().copy(
+                unhoverColor = colors.muted.copy(alpha = 0.4f),
+                hoverColor = colors.muted.copy(alpha = 0.8f),
+            ),
             LocalTextStyle provides LidarTheme.body,
             content = content,
         )

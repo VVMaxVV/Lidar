@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import ui.theme.DarkColors
 import ui.theme.LidarTheme
+import ui.theme.LightColors
 import util.ui.Toast
 import viewModel.SimulatorState
 import viewModel.SimulatorViewModel
@@ -46,7 +48,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         LaunchedEffect(layout.panel, layout.isMenuShown, layout.view) { if (!keys.hasFocus) takeFocus() }
 
         val isKeyboard = remember { mutableStateOf(false) }
-        LidarTheme {
+        LidarTheme(if (layout.isDark) DarkColors else LightColors) {
             CompositionLocalProvider(LocalKeyboardFocus provides isKeyboard) {
                 Row(
                     Modifier.fillMaxSize()
