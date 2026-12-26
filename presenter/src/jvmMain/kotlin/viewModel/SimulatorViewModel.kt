@@ -291,7 +291,7 @@ internal class SimulatorViewModel(
         settings.update { it.copy(movement = Movement.STOPPED) }
     }
 
-    fun toggleTrajectory() = settings.update { it.copy(isTrajectoryVisible = !it.isTrajectoryVisible) }
+    fun showTrajectory(isVisible: Boolean) = settings.update { it.copy(isTrajectoryVisible = isVisible) }
 
     fun selectAlgorithm(algorithm: PathAlgorithm) {
         if (algorithm !in algorithms) return

@@ -14,7 +14,6 @@ import model.Point
 import util.Viewport
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.min
 
 /** Free space around the walls: a share of the shorter side of the map, but enough for the labels. */
 private const val MARGIN_SHARE = 0.1f
@@ -34,6 +33,10 @@ private const val MIN_LABELS = 2
 
 private val EMPTY_MAP = AABBBox(Point(-10, 10), Point(10, -10))
 
+/** What is shown for a location with these [walls]. */
+internal fun boundsOf(walls: List<Line>) =
+    if (walls.isEmpty()) EMPTY_MAP else AABBBox.around(walls.flatMap { listOf(it.startPoint, it.endPoint) })
+
 internal class MapLabel(val text: TextLayoutResult, val topLeft: Offset) {
     val bounds get() = Rect(topLeft, text.size.toSize())
 }
@@ -47,14 +50,14 @@ internal class MapScales(
     private val density: Density,
     private val measure: (String) -> TextLayoutResult,
 ) {
-    private val bounds =
-        if (walls.isEmpty()) EMPTY_MAP else AABBBox.around(walls.flatMap { listOf(it.startPoint, it.endPoint) })
+    private val bounds = boundsOf(walls)
     private var last: MapScale? = null
 
     fun at(size: Size): MapScale = last?.takeIf { it.size == size } ?: calculate(size).also { last = it }
 
     private fun calculate(size: Size): MapScale {
-        val viewport = fit(size)
+        val margin = with(density) { maxOf(MIN_MARGIN.toPx(), size.minDimension * MARGIN_SHARE) }
+        val viewport = Viewport.around(bounds, size, margin)
         val step = getLabelStep(viewport.scale)
         return MapScale(size, viewport, getGrid(size, viewport, step / 2.0), getLabels(size, viewport, step))
     }
@@ -71,18 +74,6 @@ internal class MapScales(
         val (left, top) = bounds.firstPoint
         val (right, bottom) = bounds.secondPoint
         return multiplesOf(step, left, right).size >= MIN_LABELS && multiplesOf(step, bottom, top).size >= MIN_LABELS
-    }
-
-    private fun fit(size: Size): Viewport {
-        val margin = with(density) { maxOf(MIN_MARGIN.toPx(), size.minDimension * MARGIN_SHARE) }
-        val (left, top) = bounds.firstPoint
-        val (right, bottom) = bounds.secondPoint
-        // A single wall has no width or no height
-        val scale = min(
-            (size.width - 2 * margin).coerceAtLeast(1f) / (right - left).coerceAtLeast(1.0).toFloat(),
-            (size.height - 2 * margin).coerceAtLeast(1f) / (top - bottom).coerceAtLeast(1.0).toFloat(),
-        )
-        return Viewport.centeredAt(Point((left + right) / 2, (top + bottom) / 2), size, scale)
     }
 
     private fun getGrid(size: Size, viewport: Viewport, step: Double) = Path().apply {

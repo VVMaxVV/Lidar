@@ -93,7 +93,7 @@ internal class MainWindowTest {
         goalY.assertTextEquals("5")
         // The panel is closed when the goal is cleared
         railButton("Map").performClick()
-        rule.onNodeWithText("Set second sample location").performClick()
+        rule.onNodeWithText("second sample").performClick()
         app.waitABit()
         railButton("Drive").performClick()
         listOf(goalX, goalY).forEach { it.assertTextEquals("") }

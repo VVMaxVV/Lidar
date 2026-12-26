@@ -59,7 +59,10 @@ internal class SmallWindowTest {
     fun `the end of every panel can be scrolled to on a very small screen`() = panels.forEach { (panel, last) ->
         open(panel)
 
-        rule.onNodeWithText(last, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        listOf(200.dp, 425.dp).forEach {
+            height = it
+            rule.onNodeWithText(last, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
     }
 
     @Test
