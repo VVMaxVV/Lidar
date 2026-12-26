@@ -89,9 +89,14 @@ internal fun LidarPanel(viewModel: SimulatorViewModel, keys: DrivingKeys, takeFo
     }
 }
 
-/** Null if it is not a whole number that the parameter can have. */
-private fun LidarParameter.parse(text: String): Int? =
-    text.takeIf { it.all { digit -> digit in '0'..'9' } }?.toIntOrNull()?.takeIf { it in range }
+/**
+ * The value to apply for a typed [text]. A number above the range means the highest value, however long it is.
+ * Null if it is not a whole number, or below the range: that can be the start of a longer one.
+ */
+private fun LidarParameter.parse(text: String): Int? {
+    if (text.isEmpty() || text.any { it !in '0'..'9' }) return null
+    return text.toBigInteger().min(range.last.toBigInteger()).toInt().takeIf { it in range }
+}
 
 private fun LidarParameter.stateText(value: Int) = if (unit == "°") "$value°" else "$value $unit".trim()
 

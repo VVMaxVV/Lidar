@@ -117,8 +117,34 @@ internal class LidarPanelTest {
     }
 
     @Test
+    fun `GIVEN a number above the maximum WHEN typing it digit by digit THEN the maximum is applied`() {
+        val cases = listOf(
+            Triple("Measured range", "200", 150),
+            Triple("Visible range", "99999999999", 150),
+            Triple("Field of view", "161", 160),
+            Triple("Field of view", "360", 160),
+            Triple("Sectors", "33", 32),
+        )
+        for ((name, text, highest) in cases) {
+            field(name).performTextClearance()
+            text.forEach { field(name).performTextInput("$it") }
+
+            field(name).assertTextEquals(text)
+            val range = slider(name).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+            assertEquals(name, highest.toFloat(), range.current)
+
+            rule.onNodeWithTag("map").performClick()
+
+            field(name).assertTextEquals("$highest")
+        }
+        app.waitABit()
+        assertEquals(LidarSettings(sectors = 32, fov = 160, visible = 150, measured = 150), lidar)
+        assertEquals(160.0, app.state.view!!.horizontalFov, 0.0)
+    }
+
+    @Test
     fun `GIVEN text that is not a possible value WHEN the focus is lost THEN the last one is shown`() {
-        for (text in listOf("", "0", "15", "161", "99999999999", "4.5", "-20", "+20", "abc")) {
+        for (text in listOf("", "0", "15", "4.5", "-20", "+20", "abc")) {
             field("Field of view").performTextReplacement(text)
             field("Field of view").assertTextEquals(text)
 
