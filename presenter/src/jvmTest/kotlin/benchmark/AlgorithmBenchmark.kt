@@ -4,6 +4,7 @@ import di.dataModule
 import di.domainModule
 import kotlinx.coroutines.runBlocking
 import model.LidarConfiguration
+import model.PathAlgorithm
 import model.Point
 import model.Position
 import model.TiltAngle
@@ -15,7 +16,7 @@ import repository.PathRepository
 import useCase.SetCurrentPositionUseCase
 import useCase.SetupLidarConfigurationUseCase
 
-/** Ray tracing and A* alone, without the UI. */
+/** Ray tracing and the path search alone, without the UI. */
 class AlgorithmBenchmark {
     @Test
     fun algorithms() {
@@ -37,6 +38,9 @@ class AlgorithmBenchmark {
             measure("aStarAroundWall", warmup = 20, iterations = 100) {
                 check(path.getPath(start, Point(-15, 0)) { true }.isNotEmpty())
             }
+            measureDStar("dStarFullAroundWall", path, warmup = 20, iterations = 100) {
+                check(path.getPath(start, Point(-15, 0)) { true }.isNotEmpty())
+            }
             // A closed box around the goal; the two far points keep the searched area 100x100.
             path.addObstacle(
                 (-2..2).flatMap {
@@ -47,7 +51,26 @@ class AlgorithmBenchmark {
             measure("aStarUnreachable", warmup = 1, iterations = 5) {
                 check(path.getPath(start, Point(-15, 0)) { true }.isEmpty())
             }
+            measureDStar("dStarFullUnreachable", path, warmup = 1, iterations = 5) {
+                check(path.getPath(start, Point(-15, 0)) { true }.isEmpty())
+            }
         }
+    }
+
+    /** D* Lite from the beginning: if it remembered the last search, there would be nothing left to do. */
+    private suspend fun measureDStar(
+        name: String,
+        path: PathRepository,
+        warmup: Int,
+        iterations: Int,
+        search: suspend () -> Unit,
+    ) {
+        path.setAlgorithm(PathAlgorithm.D_STAR_LITE)
+        measure(name, warmup, iterations) {
+            path.forgetSearch()
+            search()
+        }
+        path.setAlgorithm(PathAlgorithm.A_STAR)
     }
 
     private suspend fun measure(name: String, warmup: Int, iterations: Int, block: suspend () -> Unit) {
