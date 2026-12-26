@@ -60,11 +60,11 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
                         .focusRequester(focus)
                         .focusable(),
                 ) {
-                    Menu(layout, goal, keys, state, exploredCells.size, takeFocus)
+                    Menu(layout, goal, keys, state, exploredCells?.size, takeFocus)
                     Column(Modifier.weight(1f)) {
                         Header(layout)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                            Views(layout.view, state, exploredCells, goal, takeFocus)
+                            Views(layout.view, state, exploredCells.orEmpty(), goal, takeFocus)
                             Toast(message)
                         }
                         Footer(
@@ -83,10 +83,10 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
 
     /** Follows the cells only while they are drawn or counted: nobody collects them for nothing. */
     @Composable
-    private fun exploredCells(layout: WindowLayout, areVisible: Boolean): List<Point> {
+    private fun exploredCells(layout: WindowLayout, areVisible: Boolean): List<Point>? {
         val areDrawn = areVisible && layout.view.hasMap
         val areCounted = layout.isMenuShown && layout.panel == Panel.PATH
-        return if (areDrawn || areCounted) viewModel.exploredCells.collectAsState().value else emptyList()
+        return if (areDrawn || areCounted) viewModel.exploredCells.collectAsState().value else null
     }
 
     /** The rail and the open panel. */
@@ -96,7 +96,7 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         goal: GoalInput,
         keys: DrivingKeys,
         state: SimulatorState,
-        exploredCells: Int,
+        exploredCells: Int?,
         takeFocus: () -> Unit,
     ) {
         // Keeps what is typed in a panel while another one or none is open

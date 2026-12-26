@@ -3,8 +3,21 @@ package repository
 import exception.GoalTooFarException
 import factory.AStarPathFactory
 import factory.FakePathFactory
+import factory.FullSearchPlannerFactory
 import factory.PathFactories
+import factory.PathPlanner
+import factory.PathPlannerFactory
+import factory.PathSearch
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import model.Area
+import model.Cell
+import model.ExploredCells
 import model.PathAlgorithm
 import model.Point
 import model.Position
@@ -12,6 +25,7 @@ import model.Robot
 import model.TiltAngle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,7 +33,7 @@ import kotlin.math.roundToInt
 
 internal class PathRepositoryImplTest {
     private val repository =
-        PathRepositoryImpl(PathFactories(mapOf(PathAlgorithm.A_STAR to AStarPathFactory())))
+        PathRepositoryImpl(PathFactories(mapOf(PathAlgorithm.A_STAR to FullSearchPlannerFactory(AStarPathFactory()))))
 
     private suspend fun getPath(start: Point, goal: Point, isReachable: (Point) -> Boolean = { true }) =
         repository.getPath(Position(start, TiltAngle.ofDegrees(0.0)), goal, isReachable)
@@ -74,7 +88,7 @@ internal class PathRepositoryImplTest {
     @Test
     fun `GIVEN two algorithms THEN the set one searches, also after the map is cleared`() = runBlocking {
         val fakes = PathAlgorithm.entries.associateWith { FakePathFactory() }
-        val repository = PathRepositoryImpl(PathFactories(fakes))
+        val repository = PathRepositoryImpl(PathFactories(fakes.mapValues { FullSearchPlannerFactory(it.value) }))
         val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
         fun searches() = fakes.values.map { it.searches }
 
@@ -93,7 +107,7 @@ internal class PathRepositoryImplTest {
         lateinit var repository: PathRepository
         val old = FakePathFactory { repository.setAlgorithm(PathAlgorithm.D_STAR_LITE) }
         val factories = mapOf(PathAlgorithm.A_STAR to old, PathAlgorithm.D_STAR_LITE to FakePathFactory())
-        repository = PathRepositoryImpl(PathFactories(factories))
+        repository = PathRepositoryImpl(PathFactories(factories.mapValues { FullSearchPlannerFactory(it.value) }))
         val start = Position(Point(0, 0), TiltAngle.ofDegrees(0.0))
 
         repository.getPath(start, Point(5, 0)) { true }
@@ -111,7 +125,7 @@ internal class PathRepositoryImplTest {
             repository.setAlgorithm(PathAlgorithm.A_STAR)
         }
         val factories = mapOf(PathAlgorithm.A_STAR to aStar, PathAlgorithm.D_STAR_LITE to FakePathFactory())
-        repository = PathRepositoryImpl(PathFactories(factories))
+        repository = PathRepositoryImpl(PathFactories(factories.mapValues { FullSearchPlannerFactory(it.value) }))
 
         repository.getPath(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)), Point(5, 0)) { true }
 
@@ -206,6 +220,161 @@ internal class PathRepositoryImplTest {
         assertEquals(Point(6, 0), getPath(start, Point(0, 0)).first())
         assertEquals(Point(4, 0), getPath(start, Point(10, 0)) { it.x < 5 }.first())
         assertTrue(getPath(start, Point(10, 0)) { false }.isEmpty())
+    }
+
+    /** Every planner that was created and what it got. A search waits for [gate], also after it is cancelled. */
+    private class FakePlanners : PathPlannerFactory {
+        class Planner(val goal: Cell) {
+            val appeared = mutableListOf<List<Cell>>()
+        }
+
+        val planners = mutableListOf<Planner>()
+        private val searches = Channel<Unit>(Channel.CONFLATED)
+        var gate: CompletableDeferred<Unit>? = null
+        override val maxCells = 1_000_000L
+
+        /** Until the search has come to the gate. The ones after it do not wait. */
+        suspend fun awaitSearch() {
+            searches.receive()
+            gate = null
+        }
+
+        override fun create(goal: Cell): PathPlanner {
+            val planner = Planner(goal).also(planners::add)
+            return object : PathPlanner {
+                override suspend fun plan(
+                    start: Cell,
+                    heading: TiltAngle,
+                    area: Area,
+                    appeared: List<Cell>,
+                ): PathSearch {
+                    planner.appeared += appeared
+                    val opened = gate ?: return found(start)
+                    searches.send(Unit)
+                    withContext(NonCancellable) { opened.await() }
+                    return found(start)
+                }
+
+                private fun found(start: Cell): PathSearch {
+                    val path = listOf(start.centre, goal.centre)
+                    return PathSearch(path, ExploredCells { path })
+                }
+            }
+        }
+    }
+
+    private val fake = FakePlanners()
+    private val fakeRepository = PathRepositoryImpl(PathFactories(PathAlgorithm.entries.associateWith { fake }))
+
+    private suspend fun search(goal: Point = Point(9, 0), start: Point = Point(0, 0)) =
+        fakeRepository.getPath(Position(start, TiltAngle.ofDegrees(0.0)), goal) { true }
+
+    private fun appeared() = fake.planners.map { it.appeared }
+
+    /** Does [during] while a search runs, and lets it end. */
+    private suspend fun searchWhile(during: suspend () -> Unit) = coroutineScope {
+        val gate = CompletableDeferred<Unit>()
+        fake.gate = gate
+        val search = launch { search() }
+        fake.awaitSearch()
+        during()
+        gate.complete(Unit)
+        search.join()
+    }
+
+    @Test
+    fun `GIVEN searches for one goal THEN the planner is the same and gets only the new cells`() = runBlocking {
+        fakeRepository.addObstacle(listOf(Point(5, 5), Point(5, 6)))
+        search()
+        // The second point is in a cell that is known already
+        fakeRepository.addObstacle(listOf(Point(5, 7), Point(5.2, 5.0)))
+        search(start = Point(1, 0))
+        search(goal = Point(9.1, 0.1))
+
+        assertEquals(listOf(listOf(listOf(Cell(5, 5), Cell(5, 6)), listOf(Cell(5, 7)), emptyList())), appeared())
+    }
+
+    @Test
+    fun `GIVEN another goal cell THEN another planner gets the whole map`() = runBlocking {
+        fakeRepository.addObstacle(listOf(Point(5, 5)))
+        search()
+        search(goal = Point(9, 9))
+        // The end of the path moves to a cell beside
+        fakeRepository.addObstacle(listOf(Point(8.6, 8.6)))
+        search(goal = Point(9.4, 9.4))
+
+        val wholeMap = listOf(Cell(5, 5), Cell(9, 9))
+        assertEquals(listOf(listOf(wholeMap.take(1)), listOf(wholeMap.take(1)), listOf(wholeMap)), appeared())
+        assertTrue(fake.planners.last().goal != Cell(9, 9))
+    }
+
+    @Test
+    fun `GIVEN the search is forgotten, the map cleared or the algorithm changed THEN the planner is not used again`() =
+        runBlocking {
+            fakeRepository.addObstacle(listOf(Point(5, 5)))
+            search()
+            fakeRepository.forgetSearch()
+            search()
+            fakeRepository.setAlgorithm(PathAlgorithm.D_STAR_LITE)
+            fakeRepository.setAlgorithm(PathAlgorithm.A_STAR)
+            search()
+            fakeRepository.clearMemorySpace()
+            fakeRepository.addObstacle(listOf(Point(6, 6)))
+            search()
+
+            val old = listOf(listOf(Cell(5, 5)))
+            assertEquals(listOf(old, old, old, listOf(listOf(Cell(6, 6)))), appeared())
+        }
+
+    @Test
+    fun `GIVEN an obstacle seen during a search THEN the next search gets it`() = runBlocking {
+        searchWhile { fakeRepository.addObstacle(listOf(Point(5, 5))) }
+        search()
+
+        assertEquals(listOf(listOf(emptyList(), listOf(Cell(5, 5)))), appeared())
+    }
+
+    @Test
+    fun `GIVEN something makes a running search out of date THEN neither its planner nor its cells are kept`() =
+        runBlocking {
+            val changes = listOf<suspend () -> Unit>(
+                { fakeRepository.forgetSearch() },
+                { fakeRepository.clearMemorySpace() },
+                { fakeRepository.setAlgorithm(PathAlgorithm.D_STAR_LITE) },
+            )
+            changes.forEach { change ->
+                val before = fake.planners.size
+                searchWhile(change)
+                assertNull(fakeRepository.getExploredCells().value)
+
+                search()
+
+                assertEquals(before + 2, fake.planners.size)
+                fakeRepository.forgetSearch()
+            }
+        }
+
+    @Test
+    fun `GIVEN a cancelled search still runs THEN the next one has its own planner and keeps it`() = runBlocking {
+        fakeRepository.addObstacle(listOf(Point(5, 5)))
+        search()
+        val gate = CompletableDeferred<Unit>()
+        fake.gate = gate
+        val old = launch { search() }
+        fake.awaitSearch()
+        old.cancel()
+
+        search()
+        val explored = fakeRepository.getExploredCells().value
+        gate.complete(Unit)
+        old.join()
+        search()
+
+        assertTrue(old.isCancelled)
+        assertSame(fake.planners[1], fake.planners.last())
+        val wholeMap = listOf(Cell(5, 5))
+        assertEquals(listOf(listOf(wholeMap, emptyList()), listOf(wholeMap, emptyList())), appeared())
+        assertTrue(explored != null && fakeRepository.getExploredCells().value != null)
     }
 
     @Test

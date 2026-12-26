@@ -27,7 +27,7 @@ import viewModel.SimulatorViewModel
 
 /** The algorithm of the autopilot and what the map shows of its work. */
 @Composable
-internal fun PathPanel(state: SimulatorState, exploredCells: Int, viewModel: SimulatorViewModel) {
+internal fun PathPanel(state: SimulatorState, exploredCells: Int?, viewModel: SimulatorViewModel) {
     PanelSection("Algorithm") {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PathAlgorithm.entries.forEach { algorithm ->
@@ -47,9 +47,9 @@ internal fun PathPanel(state: SimulatorState, exploredCells: Int, viewModel: Sim
 }
 
 /** How long the rest of the path is and how much was searched for it, or null if there is no path now. */
-internal fun resultText(state: SimulatorState, exploredCells: Int): String? {
+internal fun resultText(state: SimulatorState, exploredCells: Int?): String? {
     val length = pathLength(state.position, state.plannedPath) ?: return null
-    return if (exploredCells == 0) null else "$length m · $exploredCells cells"
+    return if (exploredCells == null) null else "$length m · $exploredCells cells"
 }
 
 @Composable

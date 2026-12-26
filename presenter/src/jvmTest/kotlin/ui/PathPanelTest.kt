@@ -2,7 +2,6 @@ package ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,9 +9,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -23,11 +19,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.toSize
@@ -101,21 +93,6 @@ internal class PathPanelTest {
     }
 
     @Test
-    fun `GIVEN an algorithm that is not ready THEN neither the mouse nor the keyboard can choose it`() {
-        val notReady = card("D* Lite").assertIsNotEnabled().assertIsNotSelected().assertTextContains("Not ready yet")
-
-        notReady.performClick()
-        app.waitABit()
-        notReady.assertIsNotSelected()
-
-        // The next stop after A* is behind the card
-        card().requestFocus()
-        rule.onRoot().performKeyInput { pressKey(Key.Tab) }
-        switch("Planned path").assertIsFocused()
-        assertEquals(PathAlgorithm.A_STAR, app.state.algorithm)
-    }
-
-    @Test
     fun `GIVEN a drive THEN the card tells its result only until it stops`() {
         card().assertTextContains(NO_RESULT)
         app.viewModel.setGoal("0", "15")
@@ -157,7 +134,7 @@ internal class PathPanelTest {
         val viewport = MapScales(app.state.location!!.walls, rule.density) {
             textMeasurer.measure(it)
         }.at(size).viewport
-        val places = app.viewModel.exploredCells.value.map(viewport::toScreen)
+        val places = app.viewModel.exploredCells.value!!.map(viewport::toScreen)
         return places.filter { map.spotAt(it) == LightColors.surface }.also { assertTrue("$places", it.size >= 3) }
     }
 
@@ -208,7 +185,9 @@ internal class PathPanelTest {
         val state = SimulatorState(Position(Point(0, 0), TiltAngle.ofDegrees(0.0)), plannedPath = listOf(Point(0, 9)))
 
         assertEquals("9 m · 12 cells", resultText(state, 12))
-        assertNull(resultText(state, 0))
+        // D* Lite has to look at nothing if the new obstacles do not matter
+        assertEquals("9 m · 0 cells", resultText(state, 0))
+        assertNull(resultText(state, null))
         assertNull(resultText(state.copy(plannedPath = emptyList()), 12))
     }
 }

@@ -4,7 +4,7 @@ import model.GridSpace
 import model.Point
 import model.TiltAngle
 
-/** One algorithm that looks for a path. */
+/** An algorithm that looks for a path on a map that does not change. */
 internal interface PathFactory {
     /** The largest grid that it can search. */
     val maxCells: Long

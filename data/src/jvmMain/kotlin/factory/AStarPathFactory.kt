@@ -7,24 +7,10 @@ import model.TiltAngle
 import java.util.BitSet
 import java.util.PriorityQueue
 import kotlin.math.abs
-import kotlin.math.roundToInt
-
-/**
- * A turn by 90 degrees costs as much as this many steps.
- *
- * Measured on random drives, although the driven way is smoothed: trips take the same time with 7 and more,
- * and up to 2% longer with less.
- */
-internal const val TURN_COST = 9
 
 /** More than any path can cost, with room to add turns. */
 private const val NOT_VISITED = Int.MAX_VALUE / 2
 private const val NO_PARENT: Byte = -1
-
-/** Up, left, down, right: the heading of the robot in quarter turns. */
-private const val HEADINGS = 4
-private val STEP_X = intArrayOf(0, -1, 0, 1)
-private val STEP_Y = intArrayOf(1, 0, -1, 0)
 
 // A queue entry holds the total estimate, the distance left and the state, from high to low bits.
 private const val CELL_BITS = 20
@@ -132,16 +118,6 @@ internal class AStarPathFactory : PathFactory {
             else -> 1 + minOf(quarterTurns(direction, alongX), quarterTurns(direction, alongY))
         }
         return abs(dx) + abs(dy) + turns * TURN_COST
-    }
-
-    private fun quarterTurns(from: Int, to: Int): Int {
-        val turns = abs(from - to)
-        return if (turns == 3) 1 else turns
-    }
-
-    private fun turnCost(heading: TiltAngle, direction: Int): Int {
-        val degrees = abs(heading.degrees - direction * 90)
-        return (minOf(degrees, 360 - degrees) / 90 * TURN_COST).roundToInt()
     }
 
     private fun buildPath(goalState: Int, parent: ByteArray, height: Int): List<Point> {

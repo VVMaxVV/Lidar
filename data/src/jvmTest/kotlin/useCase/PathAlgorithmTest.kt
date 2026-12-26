@@ -2,6 +2,7 @@ package useCase
 
 import factory.AStarPathFactory
 import factory.FakePathFactory
+import factory.FullSearchPlannerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import model.PathAlgorithm
@@ -18,14 +19,22 @@ import kotlin.time.Duration.Companion.seconds
 internal class PathAlgorithmTest {
     private val other = FakePathFactory()
     private val simulator =
-        Simulator(mapOf(PathAlgorithm.A_STAR to AStarPathFactory(), PathAlgorithm.D_STAR_LITE to other))
+        Simulator(
+            factories = mapOf(
+                PathAlgorithm.A_STAR to FullSearchPlannerFactory(AStarPathFactory()),
+                PathAlgorithm.D_STAR_LITE to FullSearchPlannerFactory(other),
+            ),
+        )
     private val explored = simulator.koin.get<GetExploredCellsUseCase>().execute()
 
     private fun select(algorithm: PathAlgorithm) = simulator.koin.get<SetPathAlgorithmUseCase>().execute(algorithm)
 
     @Test
-    fun `GIVEN only the real modules THEN A star is the only algorithm that can be selected`() {
-        assertEquals(setOf(PathAlgorithm.A_STAR), Simulator().koin.get<GetPathAlgorithmsUseCase>().execute())
+    fun `GIVEN only the real modules THEN every algorithm can be selected, A star is the first`() {
+        val koin = Simulator().koin
+
+        assertEquals(PathAlgorithm.entries.toSet(), koin.get<GetPathAlgorithmsUseCase>().execute())
+        assertEquals(PathAlgorithm.A_STAR, koin.get<PathRepository>().getAlgorithm())
     }
 
     @Test

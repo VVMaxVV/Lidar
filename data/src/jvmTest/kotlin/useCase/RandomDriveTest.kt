@@ -2,17 +2,21 @@ package useCase
 
 import model.LidarConfiguration
 import model.Line
+import model.PathAlgorithm
 import model.Point
 import model.Robot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import util.getDistance
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Whole drives of the autopilot: every goal that can be reached is reached, without touching anything on the way. */
-internal class RandomDriveTest {
+@RunWith(Parameterized::class)
+internal class RandomDriveTest(private val algorithm: PathAlgorithm) {
     private val rooms = Simulator().koin.get<GetLocationsUseCase>().execute().map { it.walls }
 
     // The outer walls of the locations hold everything, the first two are smaller
@@ -56,7 +60,7 @@ internal class RandomDriveTest {
         lidar: LidarConfiguration? = defaultLidar,
         extraWalls: List<Line> = emptyList(),
     ): Simulator {
-        val simulator = Simulator()
+        val simulator = Simulator(algorithm)
         val drive = "$location: $from, $heading -> $goal, $lidar, $extraWalls"
         try {
             simulator.run {
@@ -147,5 +151,11 @@ internal class RandomDriveTest {
             drives++
         }
         assertTrue("$drives drives", drives > 250)
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun algorithms() = PathAlgorithm.entries
     }
 }

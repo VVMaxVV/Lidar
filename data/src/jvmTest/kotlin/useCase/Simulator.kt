@@ -3,7 +3,7 @@ package useCase
 import di.dataModule
 import di.domainModule
 import factory.PathFactories
-import factory.PathFactory
+import factory.PathPlannerFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -47,9 +47,13 @@ internal val defaultLidar = LidarConfiguration(16, 48.0, 50.0)
 /**
  * The real modules in virtual time. Remembers every position and scan of the robot.
  *
+ * @param algorithm the one that is selected from the beginning
  * @param factories replace the real path algorithms
  */
-internal class Simulator(factories: Map<PathAlgorithm, PathFactory>? = null) {
+internal class Simulator(
+    algorithm: PathAlgorithm = PathAlgorithm.DEFAULT,
+    factories: Map<PathAlgorithm, PathPlannerFactory>? = null,
+) {
     class Moment(val time: Duration, val position: Position) {
         val point get() = position.currentCoordinates
     }
@@ -96,6 +100,10 @@ internal class Simulator(factories: Map<PathAlgorithm, PathFactory>? = null) {
             },
         )
     }.koin
+
+    init {
+        koin.get<SetPathAlgorithmUseCase>().execute(algorithm)
+    }
 
     val position get() = koin.get<GetCurrentPositionUseCase>().execute().value!!
     val point get() = position.currentCoordinates
