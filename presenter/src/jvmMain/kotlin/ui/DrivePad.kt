@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import model.sealedClass.Movements
 import ui.theme.LidarTheme
+import viewModel.ControlSource
 import viewModel.SimulatorViewModel
 
 private class PadButton(val key: String, val label: String, val name: String, val movement: Movements)
@@ -68,8 +69,8 @@ private fun PadKey(button: PadButton, viewModel: SimulatorViewModel, modifier: M
     val interactions = remember { MutableInteractionSource() }
     val focus = remember { FocusRequester() }
     val tap = {
-        viewModel.press(button.movement)
-        viewModel.release(button.movement)
+        viewModel.press(button.movement, ControlSource.PAD)
+        viewModel.release(button.movement, ControlSource.PAD)
     }
     Column(
         modifier
@@ -80,12 +81,12 @@ private fun PadKey(button: PadButton, viewModel: SimulatorViewModel, modifier: M
                     awaitFirstDown()
                     // Takes the focus from a text field, so that the keys work after the click too
                     focus.requestFocus()
-                    viewModel.press(button.movement)
+                    viewModel.press(button.movement, ControlSource.PAD)
                     // Also when the button is removed while it is held
                     try {
                         waitForUpOrCancellation()
                     } finally {
-                        viewModel.release(button.movement)
+                        viewModel.release(button.movement, ControlSource.PAD)
                     }
                 }
             }

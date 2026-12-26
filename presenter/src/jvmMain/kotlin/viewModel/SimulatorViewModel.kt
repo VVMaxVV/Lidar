@@ -180,16 +180,16 @@ internal class SimulatorViewModel(
     }
 
     /** A control is pressed. It moves the robot until it is released, and takes over from the autopilot. */
-    fun press(movement: Movements) {
+    fun press(movement: Movements, source: ControlSource = ControlSource.KEYBOARD) {
         scope.launch {
             stopAutopilot()
-            controls.press(movement)
+            controls.press(movement, source)
             if (drive?.isActive != true) drive = scope.launch { driveUseCase.execute(controls::getMotion) }
         }
     }
 
-    fun release(movement: Movements) {
-        scope.launch { controls.release(movement) }
+    fun release(movement: Movements, source: ControlSource = ControlSource.KEYBOARD) {
+        scope.launch { controls.release(movement, source) }
     }
 
     /** Stops the manual driving at once, when the keys can no longer be followed. */

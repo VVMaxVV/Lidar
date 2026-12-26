@@ -52,6 +52,32 @@ internal class DrivePadTest {
     }
 
     @Test
+    fun `GIVEN a button and its key held together WHEN one is released THEN the robot drives on`() {
+        rule.onRoot().performKeyInput { keyDown(Key.W) }
+        forward.performClick()
+        app.waitABit()
+        assertTrue(app.waitABit() > 2)
+        rule.onRoot().performKeyInput { keyUp(Key.W) }
+        app.waitABit()
+        app.viewModel.setLocation(app.viewModel.locations.first())
+
+        forward.performMouseInput {
+            moveTo(center)
+            press()
+        }
+        rule.onRoot().performKeyInput {
+            keyDown(Key.W)
+            keyUp(Key.W)
+        }
+        app.waitABit()
+        assertTrue(app.waitABit() > 2)
+
+        forward.performMouseInput { release() }
+        app.waitABit()
+        assertEquals(0.0, app.waitABit(), 0.0)
+    }
+
+    @Test
     fun `GIVEN a held button WHEN the mouse leaves it THEN the robot stops`() {
         forward.performMouseInput {
             moveTo(center)
