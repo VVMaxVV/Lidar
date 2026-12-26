@@ -1,6 +1,6 @@
 package viewModel
 
-import AllAlgorithms
+import OnlyAStar
 import di.dataModule
 import di.domainModule
 import di.presenterModule
@@ -275,18 +275,18 @@ internal class SimulatorViewModelTest {
         viewModel.setGoal("0", "15")
         viewModel.toggleMoveToGoal()
         awaitState { it.plannedPath.isNotEmpty() }
-        assertTrue(viewModel.exploredCells.value.isEmpty())
+        assertTrue(viewModel.exploredCells.value == null)
 
         val follower = CoroutineScope(StandardTestDispatcher(scheduler))
         follower.launch { viewModel.exploredCells.collect {} }
-        awaitState { viewModel.exploredCells.value.contains(Point(0, 15)) }
+        awaitState { viewModel.exploredCells.value.orEmpty().contains(Point(0, 15)) }
 
         viewModel.toggleMoveToGoal()
-        awaitState { viewModel.exploredCells.value.isEmpty() }
+        awaitState { viewModel.exploredCells.value == null }
         viewModel.toggleMoveToGoal()
-        awaitState { viewModel.exploredCells.value.isNotEmpty() }
+        awaitState { !viewModel.exploredCells.value.isNullOrEmpty() }
         follower.cancel()
-        awaitState { viewModel.exploredCells.value.isEmpty() }
+        awaitState { viewModel.exploredCells.value == null }
     }
 
     @Test
@@ -301,20 +301,21 @@ internal class SimulatorViewModelTest {
 
     @Test
     fun `GIVEN an algorithm that is not implemented THEN it cannot be selected`() {
+        val viewModel = viewModel { single<PathRepository> { OnlyAStar(get()) } }
         assertEquals(setOf(PathAlgorithm.A_STAR), viewModel.algorithms)
         viewModel.setGoal("0", "15")
 
         viewModel.selectAlgorithm(PathAlgorithm.D_STAR_LITE)
         viewModel.toggleMoveToGoal()
 
-        awaitState { it.algorithm == PathAlgorithm.A_STAR && it.plannedPath.isNotEmpty() }
+        awaitState(viewModel) { it.algorithm == PathAlgorithm.A_STAR && it.plannedPath.isNotEmpty() }
         assertNull(viewModel.message.value)
         viewModel.toggleMoveToGoal()
     }
 
     @Test
     fun `GIVEN a drive WHEN another algorithm is selected THEN it goes on, and the choice stays after it`() {
-        val viewModel = viewModel { single<PathRepository> { AllAlgorithms(get()) } }
+        assertEquals(PathAlgorithm.entries.toSet(), viewModel.algorithms)
         viewModel.setGoal("0", "15")
         viewModel.toggleMoveToGoal()
         val before = awaitState(viewModel) { it.plannedPath.isNotEmpty() }.position!!.currentCoordinates

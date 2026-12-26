@@ -1,7 +1,9 @@
 package useCase
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import model.PathAlgorithm
 import model.Point
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -36,6 +38,24 @@ internal class ExploredCellsTest {
         drive.cancel()
         drive.join()
         assertNull(explored.value)
+    }
+
+    @Test
+    fun `GIVEN a drive with D star Lite THEN its searches look only at what is new, and that can be nothing`() {
+        val simulator = Simulator(PathAlgorithm.D_STAR_LITE)
+        simulator.run {
+            simulator.start(FOURTH, Point(0, 0))
+            val cells = simulator.koin.get<GetExploredCellsUseCase>().execute()
+            val looked = mutableListOf<Int>()
+            val follower = launch { cells.filterNotNull().collect { looked += it.centres.size } }
+
+            simulator.drive(Point(80, 15))
+
+            follower.cancel()
+            assertEquals(simulator.searches, looked.size)
+            assertTrue("$looked", looked.first() > 0 && looked.drop(1).any { it > 0 } && 0 in looked)
+            assertNull(cells.value)
+        }
     }
 
     @Test

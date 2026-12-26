@@ -176,15 +176,17 @@ internal class SimulatorViewModel(
         .stateIn(scope, SharingStarted.Eagerly, SimulatorState())
 
     /**
-     * The cells that the search of the present path has looked at, empty while the autopilot does not drive.
+     * The cells that the search of the present path has looked at, null while the autopilot does not drive.
+     * A search that repairs the last one can look at none.
+     *
      * They are not in [state], because they are collected only while somebody follows this flow.
      */
-    val exploredCells: StateFlow<List<Point>> = combine(
+    val exploredCells: StateFlow<List<Point>?> = combine(
         getExploredCellsUseCase.execute(),
         settings.map { it.movement }.distinctUntilChanged(),
-    ) { cells, movement -> cells?.takeIf { movement == Movement.MOVING }?.centres.orEmpty() }
+    ) { cells, movement -> cells?.takeIf { movement == Movement.MOVING }?.centres }
         .flowOn(dispatcher)
-        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     init {
         // A dragged slider changes the settings faster than the lidar scans: only the last ones count then.

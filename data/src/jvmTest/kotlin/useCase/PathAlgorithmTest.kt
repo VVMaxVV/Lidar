@@ -20,7 +20,7 @@ internal class PathAlgorithmTest {
     private val other = FakePathFactory()
     private val simulator =
         Simulator(
-            mapOf(
+            factories = mapOf(
                 PathAlgorithm.A_STAR to FullSearchPlannerFactory(AStarPathFactory()),
                 PathAlgorithm.D_STAR_LITE to FullSearchPlannerFactory(other),
             ),
@@ -30,8 +30,11 @@ internal class PathAlgorithmTest {
     private fun select(algorithm: PathAlgorithm) = simulator.koin.get<SetPathAlgorithmUseCase>().execute(algorithm)
 
     @Test
-    fun `GIVEN only the real modules THEN A star is the only algorithm that can be selected`() {
-        assertEquals(setOf(PathAlgorithm.A_STAR), Simulator().koin.get<GetPathAlgorithmsUseCase>().execute())
+    fun `GIVEN only the real modules THEN every algorithm can be selected, A star is the first`() {
+        val koin = Simulator().koin
+
+        assertEquals(PathAlgorithm.entries.toSet(), koin.get<GetPathAlgorithmsUseCase>().execute())
+        assertEquals(PathAlgorithm.A_STAR, koin.get<PathRepository>().getAlgorithm())
     }
 
     @Test

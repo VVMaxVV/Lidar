@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import model.LidarConfiguration
 import model.Motion
+import model.PathAlgorithm
 import model.Point
 import model.Robot
 import model.headingTo
@@ -13,12 +14,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The autopilot with the real locations and repositories, in virtual time. */
-internal class MoveToGoalTest {
-    private val simulator = Simulator()
+@RunWith(Parameterized::class)
+internal class MoveToGoalTest(private val algorithm: PathAlgorithm) {
+    private val simulator = Simulator(algorithm)
 
     /** Drives and checks that the robot is at the goal and has not touched anything. */
     private suspend fun assertReached(goal: Point) {
@@ -307,4 +311,10 @@ internal class MoveToGoalTest {
 
             assertEquals(emptyList<Point>(), simulator.plannedPath)
         }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun algorithms() = PathAlgorithm.entries
+    }
 }
