@@ -3,10 +3,13 @@ package ui
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -38,8 +41,13 @@ internal fun MapPanel(location: Location?, isTrajectoryVisible: Boolean, viewMod
     PanelSection("Location") {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
             viewModel.locations.chunked(CARDS_IN_ROW).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-                    row.forEach { LocationCard(it, it == location, Modifier.weight(1f)) { viewModel.setLocation(it) } }
+                // As high as the card with the longest name
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+                    row.forEach {
+                        LocationCard(it, it == location, Modifier.weight(1f).fillMaxHeight()) {
+                            viewModel.setLocation(it)
+                        }
+                    }
                     // The last card is as wide as the others
                     repeat(CARDS_IN_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                 }
