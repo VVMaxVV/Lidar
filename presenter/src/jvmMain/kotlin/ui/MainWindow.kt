@@ -41,8 +41,8 @@ class MainWindow internal constructor(private val viewModel: SimulatorViewModel)
         val goal = remember { GoalInput(viewModel) }
         LaunchedEffect(state.goal) { goal.follow(state.goal) }
         val focus = remember { FocusRequester() }
-        val takeFocus: () -> Unit = remember { { focus.requestFocus() } }
         val keys = remember { DrivingKeys(viewModel) }
+        val takeFocus: () -> Unit = remember { { keys.keepDuring { focus.requestFocus() } } }
         // Another window gets the keys now, their release too.
         val window = LocalWindowInfo.current
         LaunchedEffect(window) { snapshotFlow { window.isWindowFocused }.collect { if (!it) keys.releaseAll() } }

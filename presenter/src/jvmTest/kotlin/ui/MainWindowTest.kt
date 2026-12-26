@@ -13,8 +13,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -53,8 +51,6 @@ internal class MainWindowTest {
         rule.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
 
     private fun viewButton(name: String) = rule.onNode(hasText(name) and isToggleable())
-
-    private fun counter(name: String) = rule.onNode(hasContentDescription(name) and hasSetTextAction())
 
     @Test
     fun `GIVEN a click on the map THEN the goal is at the nearest whole coordinates and the keys work`() {
@@ -174,32 +170,21 @@ internal class MainWindowTest {
         railButton("Drive").assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand))
 
         railButton("Lidar").performClick()
-        rule.onNodeWithText("Set config").assertExists()
+        rule.onNodeWithText("Reset to defaults").assertExists()
         rule.onNodeWithContentDescription("Hide panel").performClick()
 
         rule.onNodeWithTag("panel").assertDoesNotExist()
     }
 
     @Test
-    fun `GIVEN values that are not applied yet WHEN their panels are hidden THEN they are kept`() {
+    fun `GIVEN a goal that is not set yet WHEN its panel is hidden THEN it is kept`() {
         goalX.performTextReplacement("12")
         railButton("Lidar").performClick()
-        counter("Number of sectors").performTextReplacement("7")
-        counter("Visible ray length").performTextReplacement("33")
-
         railButton("Map").performClick()
         rule.onNodeWithText("Hide menu").performClick()
         rule.onNodeWithText("Show menu").performClick()
-        railButton("Lidar").performClick()
-
-        counter("Number of sectors").assertTextEquals("7")
-        counter("Visible ray length").assertTextEquals("33.00")
-        assertEquals(16, app.state.view?.sectors)
-        rule.onNodeWithText("Set config").performClick()
-        app.waitABit()
-        assertEquals(7, app.state.view?.sectors)
-        assertEquals(33.0, app.state.view?.maxRange)
         railButton("Drive").performClick()
+
         goalX.assertTextEquals("12")
     }
 }

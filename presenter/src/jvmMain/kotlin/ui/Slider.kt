@@ -89,8 +89,10 @@ internal fun Slider(
         val start = Offset(THUMB_RADIUS.toPx(), center.y)
         val end = Offset(size.width - THUMB_RADIUS.toPx(), center.y)
         val thumb = start + (end - start) * range.fractionOf(value)
-        drawLine(colors.line, start, end, TRACK_WIDTH.toPx(), StrokeCap.Round)
-        drawLine(colors.accent, start, thumb, TRACK_WIDTH.toPx(), StrokeCap.Round)
+        // The track goes to the very edges, with its round ends
+        val overhang = Offset(THUMB_RADIUS.toPx() - TRACK_WIDTH.toPx() / 2, 0f)
+        drawLine(colors.line, start - overhang, end + overhang, TRACK_WIDTH.toPx(), StrokeCap.Round)
+        drawLine(colors.accent, start - overhang, thumb, TRACK_WIDTH.toPx(), StrokeCap.Round)
         drawCircle(colors.accent, THUMB_RADIUS.toPx(), thumb)
     }
 }

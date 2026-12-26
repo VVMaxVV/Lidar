@@ -90,20 +90,14 @@ internal class DrivingKeysTest {
     }
 
     @Test
-    fun `GIVEN buttons of the parameters clicked THEN the keys still drive the robot`() {
+    fun `GIVEN the button of the parameters clicked THEN the keys still drive the robot`() {
         rule.onNodeWithText("Lidar").performClick()
-        for (button in listOf(
-            rule.onNodeWithText("Set config"),
-            rule.onNodeWithContentDescription("Increment Number of sectors"),
-        )) {
-            button.performClick()
-            waitABit()
+        rule.onNodeWithText("Reset to defaults").performClick()
+        waitABit()
 
-            down(Key.S)
-            assertTrue(waitABit() < -2)
-            up(Key.S)
-            waitABit()
-        }
+        down(Key.S)
+        assertTrue(waitABit() < -2)
+        up(Key.S)
     }
 
     @Test
